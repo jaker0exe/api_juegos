@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fuego y Agua Online — Juego Cooperativo</title>
+  <style>
+    :root {
+      --bg: #0b0f1a;
+      --panel: #131a2b;
+      --panel-2: #1a2338;
+      --border: #283554;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --fire: #ff5722;
+      --fire-glow: rgba(255, 87, 34, 0.35);
+      --water: #38bdf8;
+      --water-glow: rgba(56, 189, 248, 0.35);
+      --acid: #22c55e;
+      --gold: #facc15;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(255, 87, 34, 0.12), transparent 35%),
+        radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.12), transparent 35%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.3px;
+    }
+
+    .brand .fire-txt { color: #fb923c; }
+    .brand .water-txt { color: #38bdf8; }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.88rem;
+    }
+
+    .pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .pill.fire { border-color: var(--fire); color: #fdba74; }
+    .pill.water { border-color: var(--water); color: #7dd3fc; }
+    .pill.ok { border-color: #10b981; color: #6ee7b7; }
+
+    .lobby {
+      width: 100%;
+      max-width: 980px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card h2 {
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card p {
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input[type="text"], select {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    input[type="text"] {
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-weight: 700;
+      width: 150px;
+    }
+
+    input:focus, select:focus { border-color: var(--water); }
+
+    button {
+      border: none;
+      border-radius: 9px;
+      padding: 9px 15px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      transition: transform 0.1s, filter 0.15s;
+    }
+
+    button:hover { filter: brightness(1.1); }
+    button:active { transform: scale(0.98); }
+    button.fire-btn { background: linear-gradient(135deg, #ea580c, #f97316); }
+    button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+    button.success { background: linear-gradient(135deg, #059669, #10b981); }
+
+    .room-banner {
+      width: 100%;
+      max-width: 980px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .room-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: var(--gold);
+      background: #0b1120;
+      padding: 4px 12px;
+      border-radius: 8px;
+      border: 1px dashed rgba(250, 204, 21, 0.5);
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 980px;
+      background: #090d16;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #141923;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.82);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .overlay.hidden { display: none; }
+    .hidden { display: none !important; }
+
+    .overlay h3 { font-size: 1.7rem; }
+    .overlay p { color: var(--muted); max-width: 440px; }
+
+    .controls-bar {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .touch-controls {
+      display: none;
+      width: 100%;
+      max-width: 980px;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .touch-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .touch-btn {
+      width: 56px;
+      height: 52px;
+      font-size: 1.2rem;
+      border-radius: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      user-select: none;
+      touch-action: none;
+    }
+
+    @media (pointer: coarse), (max-width: 720px) {
+      .touch-controls { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🔥 <span class="fire-txt">Fuego</span> &amp; <span class="water-txt">Agua</span> 💧</span>
+    </div>
+    <div class="hud">
+      <span class="pill" id="hudMode">Modo: Sin iniciar</span>
+      <span class="pill" id="hudLevel">Nivel 1 / 3</span>
+      <span class="pill" id="hudGems">Gemas: 0 / 0</span>
+    </div>
+  </header>
+
+  <section class="lobby" id="lobbyView">
+    <div class="card">
+      <h2>🌐 Jugar en Línea (2 dispositivos)</h2>
+      <p>Crea una sala y pásale el código a tu amigo para que entre desde otra computadora o celular. El anfitrión controla a <strong>Fuego 🔥</strong> y el invitado a <strong>Agua 💧</strong>.</p>
+      <div class="row">
+        <button class="fire-btn" onclick="crearSala()">Crear Sala Nueva</button>
+        <input type="text" id="joinCode" maxlength="8" placeholder="CÓDIGO" />
+        <button onclick="unirseSala()">Unirse</button>
+      </div>
+      <p id="lobbyMsg" style="color:#fda4af;"></p>
+    </div>
+
+    <div class="card">
+      <h2>🎮 Jugar Local (mismo teclado)</h2>
+      <p>Prueba o juega en la misma pantalla: <strong>Fuego 🔥</strong> usa <strong>W / A / D</strong> y <strong>Agua 💧</strong> usa las <strong>Flechas (↑ ← →)</strong>.</p>
+      <div class="row">
+        <button class="success" onclick="iniciarLocal()">Iniciar Modo Local (2P)</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="room-banner hidden" id="gameBar">
+    <div class="row">
+      <span id="roomCodeWrap" class="hidden">Sala: <span class="room-code" id="roomCodeText">-----</span></span>
+      <button id="copyBtn" class="secondary hidden" onclick="copiarEnlace()">Copiar enlace</button>
+      <span class="pill fire" id="p1Status">🔥 Fuego</span>
+      <span class="pill water" id="p2Status">💧 Agua</span>
+    </div>
+    <div class="row">
+      <select id="levelSelect" onchange="cambiarNivel(parseInt(this.value, 10))">
+        <option value="0">Nivel 1: Templo Inicial</option>
+        <option value="1">Nivel 2: Puentes y Palancas</option>
+        <option value="2">Nivel 3: Cámara Cooperativa</option>
+      </select>
+      <button class="secondary" onclick="reiniciarNivel()">Reiniciar (R)</button>
+      <button class="secondary" onclick="volverLobby()">Salir</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap hidden" id="stageWrap">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+    <div class="overlay hidden" id="stageOverlay">
+      <h3 id="overlayTitle">¡Nivel Completado!</h3>
+      <p id="overlayDesc">Ambos jugadores llegaron a sus puertas.</p>
+      <div class="row">
+        <button class="success" id="overlayBtn" onclick="siguienteNivel()">Siguiente Nivel</button>
+        <button class="secondary" onclick="reiniciarNivel()">Reintentar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="touch-controls hidden" id="touchControls">
+    <div class="touch-group">
+      <button class="touch-btn" data-key="left">◀</button>
+      <button class="touch-btn" data-key="right">▶</button>
+    </div>
+    <div class="touch-group">
+      <button class="touch-btn" data-key="jump">▲</button>
+    </div>
+  </div>
+
+  <div class="controls-bar hidden" id="controlsBar">
+    <span id="controlsHint">Controles: A / D o Flechas para moverte, W / ↑ para saltar, R para reiniciar.</span>
+    <span>🔥 Fuego inmune a lava · 💧 Agua inmune a agua · ☠️ Ácido verde peligroso para ambos</span>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = 960, H = 540;
+    const GRAVITY = 0.52;
+    const MOVE_SPEED = 4.2;
+    const JUMP_VEL = -10.8;
+
+    // Definición de los 3 niveles cooperativos
+    const LEVELS = [
+      {
+        name: "Nivel 1: Templo Inicial",
+        fireSpawn: { x: 48, y: 472 },
+        waterSpawn: { x: 102, y: 472 },
+        solids: [
+          { x: 0, y: 0, w: 960, h: 20 },
+          { x: 0, y: 520, w: 960, h: 20 },
+          { x: 0, y: 0, w: 20, h: 540 },
+          { x: 940, y: 0, w: 20, h: 540 },
+          // Escalón derecho hacia piso 2
+          { x: 810, y: 445, w: 130, h: 20 },
+          // Piso 2 central
+          { x: 190, y: 370, w: 620, h: 20 },
+          // Escalón izquierdo hacia piso 3
+          { x: 50, y: 295, w: 120, h: 20 },
+          // Piso 3 superior
+          { x: 190, y: 220, w: 710, h: 20 },
+        ],
+        hazards: [
+          { x: 240, y: 512, w: 115, h: 12, kind: "lava" },
+          { x: 450, y: 512, w: 115, h: 12, kind: "water" },
+          { x: 655, y: 512, w: 95, h: 12, kind: "acid" },
+        ],
+        gates: [
+          { id: "g1", x: 475, y: 280, w: 22, h: 90, openOffsetY: -86, color: "#facc15", byPlates: ["p1", "p2"], byLever: null },
+        ],
+        plates: [
+          { id: "p1", x: 250, y: 362, w: 50, h: 8, color: "#facc15" },
+          { id: "p2", x: 540, y: 362, w: 50, h: 8, color: "#facc15" },
+        ],
+        levers: [],
+        gems: [
+          { id: "n1_f1", x: 295, y: 486, type: "fire" },
+          { id: "n1_w1", x: 505, y: 486, type: "water" },
+          { id: "n1_f2", x: 360, y: 336, type: "fire" },
+          { id: "n1_w2", x: 640, y: 336, type: "water" },
+          { id: "n1_f3", x: 420, y: 186, type: "fire" },
+          { id: "n1_w3", x: 560, y: 186, type: "water" },
+        ],
+        doors: {
+          fire: { x: 745, y: 162, w: 42, h: 58 },
+          water: { x: 815, y: 162, w: 42, h: 58 },
+        },
+      },
+      {
+        name: "Nivel 2: Puentes y Palancas",
+        fireSpawn: { x: 48, y: 472 },
+        waterSpawn: { x: 102, y: 472 },
+        solids: [
+          { x: 0, y: 0, w: 960, h: 20 },
+          { x: 0, y: 520, w: 960, h: 20 },
+          { x: 0, y: 0, w: 20, h: 540 },
+          { x: 940, y: 0, w: 20, h: 540 },
+          { x: 810, y: 445, w: 130, h: 20 },
+          { x: 230, y: 370, w: 570, h: 20 },
+          { x: 50, y: 295, w: 140, h: 20 },
+          { x: 210, y: 220, w: 690, h: 20 },
+        ],
+        hazards: [
+          { x: 230, y: 512, w: 145, h: 12, kind: "lava" },
+          { x: 510, y: 512, w: 145, h: 12, kind: "water" },
+          { x: 455, y: 362, w: 95, h: 12, kind: "acid" },
+        ],
+        gates: [
+          { id: "g1", x: 520, y: 130, w: 22, h: 90, openOffsetY: -86, color: "#38bdf8", byPlates: [], byLever: "l1" },
+          { id: "g2", x: 645, y: 130, w: 22, h: 90, openOffsetY: -86, color: "#facc15", byPlates: ["p1", "p2"], byLever: null },
+        ],
+        plates: [
+          { id: "p1", x: 340, y: 212, w: 50, h: 8, color: "#facc15" },
+          { id: "p2", x: 700, y: 212, w: 50, h: 8, color: "#facc15" },
+        ],
+        levers: [
+          { id: "l1", x: 300, y: 344, color: "#38bdf8" },
+        ],
+        gems: [
+          { id: "n2_f1", x: 300, y: 486, type: "fire" },
+          { id: "n2_w1", x: 580, y: 486, type: "water" },
+          { id: "n2_f2", x: 640, y: 336, type: "fire" },
+          { id: "n2_w2", x: 115, y: 261, type: "water" },
+          { id: "n2_f3", x: 440, y: 186, type: "fire" },
+          { id: "n2_w3", x: 580, y: 186, type: "water" },
+        ],
+        doors: {
+          fire: { x: 765, y: 162, w: 42, h: 58 },
+          water: { x: 830, y: 162, w: 42, h: 58 },
+        },
+      },
+      {
+        name: "Nivel 3: Cámara Cooperativa",
+        fireSpawn: { x: 52, y: 472 },
+        waterSpawn: { x: 876, y: 472 },
+        solids: [
+          { x: 0, y: 0, w: 960, h: 20 },
+          { x: 0, y: 520, w: 960, h: 20 },
+          { x: 0, y: 0, w: 20, h: 540 },
+          { x: 940, y: 0, w: 20, h: 540 },
+          // Plataforma central baja
+          { x: 370, y: 445, w: 220, h: 20 },
+          // Alas izquierda y derecha
+          { x: 40, y: 370, w: 270, h: 20 },
+          { x: 650, y: 370, w: 270, h: 20 },
+          // Escalones hacia arriba
+          { x: 250, y: 295, w: 130, h: 20 },
+          { x: 580, y: 295, w: 130, h: 20 },
+          // Puente superior final
+          { x: 330, y: 215, w: 300, h: 20 },
+        ],
+        hazards: [
+          { x: 180, y: 512, w: 120, h: 12, kind: "water" },
+          { x: 660, y: 512, w: 120, h: 12, kind: "lava" },
+          { x: 430, y: 512, w: 100, h: 12, kind: "acid" },
+        ],
+        gates: [
+          { id: "g1", x: 345, y: 125, w: 22, h: 90, openOffsetY: -86, color: "#fb923c", byPlates: ["pRight"], byLever: null },
+          { id: "g2", x: 593, y: 125, w: 22, h: 90, openOffsetY: -86, color: "#38bdf8", byPlates: [], byLever: "lLeft" },
+        ],
+        plates: [
+          { id: "pRight", x: 780, y: 362, w: 54, h: 8, color: "#fb923c" },
+        ],
+        levers: [
+          { id: "lLeft", x: 130, y: 344, color: "#38bdf8" },
+        ],
+        gems: [
+          { id: "n3_w1", x: 240, y: 486, type: "water" },
+          { id: "n3_f1", x: 720, y: 486, type: "fire" },
+          { id: "n3_f2", x: 480, y: 410, type: "fire" },
+          { id: "n3_w2", x: 210, y: 336, type: "water" },
+          { id: "n3_f3", x: 710, y: 336, type: "fire" },
+          { id: "n3_w3", x: 480, y: 180, type: "water" },
+        ],
+        doors: {
+          fire: { x: 405, y: 157, w: 42, h: 58 },
+          water: { x: 512, y: 157, w: 42, h: 58 },
+        },
+      }
+    ];
+
+    let mode = null; // "online" | "local"
+    let myRole = "fire"; // "fire" | "water"
+    let roomCode = "";
+    let ws = null;
+    let pingTimer = null;
+    let currentLevelIdx = 0;
+    let levelFinished = false;
+    let connectedPlayers = [];
+
+    let collectedGems = new Set();
+    let leverStates = {};
+    let gateProgress = {};
+    let peerPlates = [];
+    let localLeverCooldown = 0;
+
+    function createPlayer(role, spawn) {
+      return {
+        role,
+        x: spawn.x,
+        y: spawn.y,
+        w: 28,
+        h: 40,
+        vx: 0,
+        vy: 0,
+        onGround: false,
+        facing: 1,
+        dead: false,
+        atDoor: false,
+        targetX: spawn.x,
+        targetY: spawn.y,
+      };
+    }
+
+    let players = {
+      fire: createPlayer("fire", LEVELS[0].fireSpawn),
+      water: createPlayer("water", LEVELS[0].waterSpawn),
+    };
+
+    const keys = {};
+    const touchState = { left: false, right: false, jump: false };
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+        if (mode) e.preventDefault();
+      }
+      if (e.code === "KeyR" && mode) {
+        reiniciarNivel();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    document.querySelectorAll(".touch-btn").forEach((btn) => {
+      const k = btn.dataset.key;
+      const setState = (val) => (e) => { e.preventDefault(); touchState[k] = val; };
+      btn.addEventListener("touchstart", setState(true));
+      btn.addEventListener("touchend", setState(false));
+      btn.addEventListener("mousedown", setState(true));
+      btn.addEventListener("mouseup", setState(false));
+      btn.addEventListener("mouseleave", setState(false));
+    });
+
+    function loadLevel(idx) {
+      currentLevelIdx = Math.max(0, Math.min(idx, LEVELS.length - 1));
+      const lvl = LEVELS[currentLevelIdx];
+      document.getElementById("levelSelect").value = String(currentLevelIdx);
+      document.getElementById("hudLevel").textContent = `Nivel ${currentLevelIdx + 1} / ${LEVELS.length}`;
+      collectedGems.clear();
+      leverStates = {};
+      gateProgress = {};
+      peerPlates = [];
+      levelFinished = false;
+      players.fire = createPlayer("fire", lvl.fireSpawn);
+      players.water = createPlayer("water", lvl.waterSpawn);
+      hideOverlay();
+      updateGemsHud();
+    }
+
+    function updateGemsHud() {
+      const total = LEVELS[currentLevelIdx].gems.length;
+      document.getElementById("hudGems").textContent = `Gemas: ${collectedGems.size} / ${total}`;
+    }
+
+    function showOverlay(title, desc, btnText, onClickFn) {
+      document.getElementById("overlayTitle").textContent = title;
+      document.getElementById("overlayDesc").textContent = desc;
+      const btn = document.getElementById("overlayBtn");
+      btn.textContent = btnText;
+      btn.onclick = onClickFn;
+      document.getElementById("stageOverlay").classList.remove("hidden");
+    }
+
+    function hideOverlay() {
+      document.getElementById("stageOverlay").classList.add("hidden");
+    }
+
+    function enterGameUI(isOnline) {
+      document.getElementById("lobbyView").classList.add("hidden");
+      document.getElementById("gameBar").classList.remove("hidden");
+      document.getElementById("stageWrap").classList.remove("hidden");
+      document.getElementById("controlsBar").classList.remove("hidden");
+      document.getElementById("roomCodeWrap").classList.toggle("hidden", !isOnline);
+      document.getElementById("copyBtn").classList.toggle("hidden", !isOnline);
+      if (window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 720) {
+        document.getElementById("touchControls").classList.remove("hidden");
+      }
+    }
+
+    function volverLobby() {
+      if (ws) { ws.close(); ws = null; }
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      mode = null;
+      document.getElementById("lobbyView").classList.remove("hidden");
+      document.getElementById("gameBar").classList.add("hidden");
+      document.getElementById("stageWrap").classList.add("hidden");
+      document.getElementById("controlsBar").classList.add("hidden");
+      document.getElementById("touchControls").classList.add("hidden");
+      document.getElementById("hudMode").textContent = "Modo: Sin iniciar";
+    }
+
+    function iniciarLocal() {
+      mode = "local";
+      enterGameUI(false);
+      document.getElementById("hudMode").textContent = "Modo: Local (2P)";
+      document.getElementById("p1Status").textContent = "🔥 Fuego (W/A/D)";
+      document.getElementById("p2Status").textContent = "💧 Agua (Flechas)";
+      document.getElementById("controlsHint").textContent = "Fuego: W / A / D · Agua: ↑ / ← / → · Reiniciar: R";
+      loadLevel(0);
+    }
+
+    async function crearSala() {
+      document.getElementById("lobbyMsg").textContent = "";
+      try {
+        const res = await fetch("/api/rooms", { method: "POST" });
+        const data = await res.json();
+        conectarSala(data.room_code);
+      } catch {
+        document.getElementById("lobbyMsg").textContent = "No se pudo crear la sala en el servidor.";
+      }
+    }
+
+    function unirseSala() {
+      const code = document.getElementById("joinCode").value.trim().toUpperCase();
+      if (!code) {
+        document.getElementById("lobbyMsg").textContent = "Ingresa un código de sala válido.";
+        return;
+      }
+      conectarSala(code);
+    }
+
+    function conectarSala(code) {
+      roomCode = code.toUpperCase();
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${location.host}/ws/${roomCode}`);
+
+      ws.onopen = () => {
+        mode = "online";
+        enterGameUI(true);
+        document.getElementById("roomCodeText").textContent = roomCode;
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "ping" }));
+          }
+        }, 20000);
+      };
+
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "error") {
+          document.getElementById("lobbyMsg").textContent = msg.message;
+          volverLobby();
+          return;
+        }
+        if (msg.type === "init") {
+          myRole = msg.role;
+          loadLevel(msg.level || 0);
+          (msg.collected_gems || []).forEach(g => collectedGems.add(g));
+          leverStates = msg.levers || {};
+          updateGemsHud();
+          connectedPlayers = msg.players || [];
+          updateOnlineStatusUI();
+        } else if (msg.type === "room_status") {
+          connectedPlayers = msg.players || [];
+          updateOnlineStatusUI();
+        } else if (msg.type === "peer_state") {
+          const p = players[msg.role];
+          if (p) {
+            p.targetX = msg.x;
+            p.targetY = msg.y;
+            p.vx = msg.vx;
+            p.vy = msg.vy;
+            p.facing = msg.facing;
+            p.dead = msg.dead;
+            p.atDoor = msg.at_door;
+          }
+        } else if (msg.type === "gem_collected") {
+          collectedGems.add(msg.gem_id);
+          updateGemsHud();
+        } else if (msg.type === "lever_toggled") {
+          leverStates[msg.lever_id] = msg.active;
+        } else if (msg.type === "peer_plates") {
+          peerPlates = msg.plates || [];
+        } else if (msg.type === "player_died") {
+          showOverlay(
+            msg.role === "fire" ? "🔥 ¡Fuego cayó en una trampa!" : "💧 ¡Agua cayó en una trampa!",
+            "Inténtenlo de nuevo coordinando los saltos.",
+            "Reintentar Nivel",
+            () => reiniciarNivel()
+          );
+          levelFinished = true;
+        } else if (msg.type === "restart_level") {
+          loadLevel(currentLevelIdx);
+        } else if (msg.type === "load_level") {
+          loadLevel(msg.level);
+        } else if (msg.type === "level_complete") {
+          handleLevelWin();
+        }
+      };
+
+      ws.onclose = () => {
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      };
+    }
+
+    function updateOnlineStatusUI() {
+      const hasFire = connectedPlayers.includes("fire");
+      const hasWater = connectedPlayers.includes("water");
+      document.getElementById("hudMode").textContent = `Online · Tú eres ${myRole === "fire" ? "🔥 Fuego" : "💧 Agua"}`;
+      document.getElementById("p1Status").textContent = hasFire ? "🔥 Fuego (conectado)" : "🔥 Fuego (esperando...)";
+      document.getElementById("p2Status").textContent = hasWater ? "💧 Agua (conectado)" : "💧 Agua (esperando...)";
+      document.getElementById("controlsHint").textContent = "Online: Muévete con A/D o Flechas · Salta con W / ↑ / Espacio · R para reiniciar.";
+    }
+
+    function copiarEnlace() {
+      const url = `${location.origin}/?sala=${roomCode}`;
+      navigator.clipboard.writeText(url).then(() => {
+        const btn = document.getElementById("copyBtn");
+        btn.textContent = "¡Copiado!";
+        setTimeout(() => { btn.textContent = "Copiar enlace"; }, 1800);
+      });
+    }
+
+    function reiniciarNivel() {
+      if (mode === "online" && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "restart_level" }));
+      } else {
+        loadLevel(currentLevelIdx);
+      }
+    }
+
+    function cambiarNivel(idx) {
+      if (mode === "online" && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "select_level", level: idx }));
+      } else {
+        loadLevel(idx);
+      }
+    }
+
+    function siguienteNivel() {
+      if (mode === "online" && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "next_level", total_levels: LEVELS.length }));
+      } else {
+        loadLevel((currentLevelIdx + 1) % LEVELS.length);
+      }
+    }
+
+    function handleLevelWin() {
+      if (levelFinished) return;
+      levelFinished = true;
+      const isLast = currentLevelIdx === LEVELS.length - 1;
+      showOverlay(
+        isLast ? "🏆 ¡Completaron todos los niveles!" : "✨ ¡Nivel Superado!",
+        `Gemas recogidas: ${collectedGems.size} / ${LEVELS[currentLevelIdx].gems.length}`,
+        isLast ? "Volver al Nivel 1" : "Siguiente Nivel",
+        () => siguienteNivel()
+      );
+    }
+
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function getActivePlates() {
+      const lvl = LEVELS[currentLevelIdx];
+      const active = new Set(mode === "online" ? peerPlates : []);
+      const localList = mode === "online" ? [players[myRole]] : [players.fire, players.water];
+
+      for (const pl of lvl.plates) {
+        for (const p of localList) {
+          if (rectsOverlap({ x: p.x, y: p.y, w: p.w, h: p.h + 2 }, pl)) {
+            active.add(pl.id);
+          }
+        }
+      }
+      return active;
+    }
+
+    function getGateRect(gate, activePlates) {
+      const isOpen = gate.byPlates.some(pid => activePlates.has(pid)) || (gate.byLever && leverStates[gate.byLever]);
+      const target = isOpen ? 1 : 0;
+      const cur = gateProgress[gate.id] ?? 0;
+      gateProgress[gate.id] = cur + (target - cur) * 0.16;
+      return {
+        x: gate.x,
+        y: gate.y + gate.openOffsetY * gateProgress[gate.id],
+        w: gate.w,
+        h: gate.h,
+      };
+    }
+
+    function getInputFor(role) {
+      if (mode === "local") {
+        if (role === "fire") {
+          return {
+            left: Boolean(keys["KeyA"]),
+            right: Boolean(keys["KeyD"]),
+            jump: Boolean(keys["KeyW"]),
+          };
+        }
+        return {
+          left: Boolean(keys["ArrowLeft"]),
+          right: Boolean(keys["ArrowRight"]),
+          jump: Boolean(keys["ArrowUp"]),
+        };
+      }
+      return {
+        left: Boolean(keys["KeyA"] || keys["ArrowLeft"] || touchState.left),
+        right: Boolean(keys["KeyD"] || keys["ArrowRight"] || touchState.right),
+        jump: Boolean(keys["KeyW"] || keys["ArrowUp"] || keys["Space"] || touchState.jump),
+      };
+    }
+
+    function updateLocalPlayer(p, solids, lvl) {
+      if (p.dead || levelFinished) return;
+      const inp = getInputFor(p.role);
+
+      if (inp.left && !inp.right) { p.vx = -MOVE_SPEED; p.facing = -1; }
+      else if (inp.right && !inp.left) { p.vx = MOVE_SPEED; p.facing = 1; }
+      else { p.vx *= 0.72; if (Math.abs(p.vx) < 0.1) p.vx = 0; }
+
+      if (inp.jump && p.onGround) {
+        p.vy = JUMP_VEL;
+        p.onGround = false;
+      }
+
+      p.vy = Math.min(p.vy + GRAVITY, 13);
+
+      // Eje X
+      p.x += p.vx;
+      for (const s of solids) {
+        if (rectsOverlap(p, s)) {
+          if (p.vx > 0) p.x = s.x - p.w;
+          else if (p.vx < 0) p.x = s.x + s.w;
+          p.vx = 0;
+        }
+      }
+
+      // Eje Y
+      p.y += p.vy;
+      p.onGround = false;
+      for (const s of solids) {
+        if (rectsOverlap(p, s)) {
+          if (p.vy > 0) {
+            p.y = s.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+          } else if (p.vy < 0) {
+            p.y = s.y + s.h;
+            p.vy = 0;
+          }
+        }
+      }
+
+      // Peligros (lava, agua, ácido)
+      for (const hz of lvl.hazards) {
+        if (rectsOverlap(p, hz)) {
+          const lethal =
+            hz.kind === "acid" ||
+            (hz.kind === "lava" && p.role === "water") ||
+            (hz.kind === "water" && p.role === "fire");
+          if (lethal) {
+            p.dead = true;
+            if (mode === "online" && ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "died" }));
+            } else {
+              levelFinished = true;
+              showOverlay(
+                p.role === "fire" ? "🔥 ¡Fuego cayó en una trampa!" : "💧 ¡Agua cayó en una trampa!",
+                "Inténtenlo de nuevo coordinando los saltos.",
+                "Reintentar Nivel",
+                () => reiniciarNivel()
+              );
+            }
+            return;
+          }
+        }
+      }
+
+      // Gemas
+      for (const g of lvl.gems) {
+        if (!collectedGems.has(g.id) && g.type === p.role) {
+          const gemBox = { x: g.x - 10, y: g.y - 10, w: 20, h: 20 };
+          if (rectsOverlap(p, gemBox)) {
+            collectedGems.add(g.id);
+            updateGemsHud();
+            if (mode === "online" && ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "collect_gem", gem_id: g.id }));
+            }
+          }
+        }
+      }
+
+      // Palancas
+      if (localLeverCooldown > 0) localLeverCooldown--;
+      for (const lv of lvl.levers) {
+        const box = { x: lv.x - 16, y: lv.y - 12, w: 32, h: 38 };
+        if (rectsOverlap(p, box) && localLeverCooldown === 0) {
+          localLeverCooldown = 28;
+          leverStates[lv.id] = !leverStates[lv.id];
+          if (mode === "online" && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "toggle_lever", lever_id: lv.id }));
+          }
+        }
+      }
+
+      // Puerta de salida
+      const door = lvl.doors[p.role];
+      p.atDoor = rectsOverlap(p, door);
+    }
+
+    let netTick = 0;
+    function step() {
+      if (mode) {
+        const lvl = LEVELS[currentLevelIdx];
+        const activePlates = getActivePlates();
+        const gateSolids = lvl.gates.map(g => getGateRect(g, activePlates));
+        const allSolids = lvl.solids.concat(gateSolids);
+
+        if (mode === "local") {
+          updateLocalPlayer(players.fire, allSolids, lvl);
+          updateLocalPlayer(players.water, allSolids, lvl);
+          if (!levelFinished && players.fire.atDoor && players.water.atDoor) {
+            handleLevelWin();
+          }
+        } else {
+          const me = players[myRole];
+          const peerRole = myRole === "fire" ? "water" : "fire";
+          const peer = players[peerRole];
+
+          updateLocalPlayer(me, allSolids, lvl);
+          // Interpolación suave para el compañero remoto
+          peer.x += (peer.targetX - peer.x) * 0.35;
+          peer.y += (peer.targetY - peer.y) * 0.35;
+
+          netTick++;
+          if (netTick % 2 === 0 && ws && ws.readyState === WebSocket.OPEN) {
+            const myActivePlates = lvl.plates
+              .filter(pl => rectsOverlap({ x: me.x, y: me.y, w: me.w, h: me.h + 2 }, pl))
+              .map(pl => pl.id);
+            ws.send(JSON.stringify({
+              type: "state",
+              x: Math.round(me.x * 10) / 10,
+              y: Math.round(me.y * 10) / 10,
+              vx: Math.round(me.vx * 10) / 10,
+              vy: Math.round(me.vy * 10) / 10,
+              facing: me.facing,
+              dead: me.dead,
+              at_door: me.atDoor,
+            }));
+            ws.send(JSON.stringify({ type: "plates", plates: myActivePlates }));
+          }
+        }
+        draw(lvl, activePlates, gateSolids);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function draw(lvl, activePlates, gateSolids) {
+      const t = performance.now() * 0.004;
+      ctx.clearRect(0, 0, W, H);
+
+      // Fondo templo con bloques sutiles
+      ctx.fillStyle = "#141923";
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.05)";
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < W; gx += 48) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+      }
+      for (let gy = 0; gy < H; gy += 48) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+      }
+
+      // Puertas de salida
+      ["fire", "water"].forEach((r) => {
+        const d = lvl.doors[r];
+        const isFire = r === "fire";
+        ctx.fillStyle = isFire ? "rgba(255, 87, 34, 0.2)" : "rgba(56, 189, 248, 0.2)";
+        ctx.strokeStyle = isFire ? "#fb923c" : "#38bdf8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(d.x, d.y, d.w, d.h, [18, 18, 2, 2]);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(isFire ? "🔥" : "💧", d.x + d.w / 2, d.y + 34);
+      });
+
+      // Plataformas y muros
+      for (const s of lvl.solids) {
+        ctx.fillStyle = "#263248";
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.fillStyle = "#364663";
+        ctx.fillRect(s.x, s.y, s.w, 4);
+      }
+
+      // Puertas móviles (gates)
+      lvl.gates.forEach((g, i) => {
+        const gr = gateSolids[i];
+        ctx.fillStyle = g.color;
+        ctx.fillRect(gr.x, gr.y, gr.w, gr.h);
+        ctx.strokeStyle = "#0b0f1a";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(gr.x, gr.y, gr.w, gr.h);
+      });
+
+      // Placas de presión
+      for (const pl of lvl.plates) {
+        const pressed = activePlates.has(pl.id);
+        ctx.fillStyle = pl.color;
+        ctx.fillRect(pl.x, pressed ? pl.y + 4 : pl.y, pl.w, pressed ? 4 : pl.h);
+      }
+
+      // Palancas
+      for (const lv of lvl.levers) {
+        const on = Boolean(leverStates[lv.id]);
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(lv.x - 10, lv.y + 18, 20, 8);
+        ctx.strokeStyle = lv.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(lv.x, lv.y + 20);
+        ctx.lineTo(lv.x + (on ? 14 : -14), lv.y);
+        ctx.stroke();
+      }
+
+      // Peligros (lava, agua, ácido)
+      for (const hz of lvl.hazards) {
+        const wave = Math.sin(t * 2) * 2;
+        ctx.fillStyle = hz.kind === "lava" ? "#ef4444" : hz.kind === "water" ? "#0ea5e9" : "#22c55e";
+        ctx.fillRect(hz.x, hz.y + wave * 0.4, hz.w, hz.h);
+        ctx.fillStyle = hz.kind === "lava" ? "#fdba74" : hz.kind === "water" ? "#bae6fd" : "#bbf7d0";
+        ctx.fillRect(hz.x, hz.y + wave * 0.4, hz.w, 3);
+      }
+
+      // Gemas
+      for (const g of lvl.gems) {
+        if (collectedGems.has(g.id)) continue;
+        const bob = Math.sin(t * 1.6 + g.x) * 3;
+        ctx.save();
+        ctx.translate(g.x, g.y + bob);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = g.type === "fire" ? "#fb7185" : "#38bdf8";
+        ctx.fillRect(-7, -7, 14, 14);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-7, -7, 14, 14);
+        ctx.restore();
+      }
+
+      // Jugadores
+      drawCharacter(players.fire, t);
+      drawCharacter(players.water, t);
+    }
+
+    function drawCharacter(p, t) {
+      if (p.dead) return;
+      const isFire = p.role === "fire";
+      const cx = p.x + p.w / 2;
+      const cy = p.y + p.h / 2;
+
+      ctx.save();
+      // Halo suave
+      ctx.shadowColor = isFire ? "#ff5722" : "#38bdf8";
+      ctx.shadowBlur = 14;
+
+      // Cuerpo
+      ctx.fillStyle = isFire ? "#f97316" : "#0ea5e9";
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y + 8, p.w, p.h - 8, 8);
+      ctx.fill();
+
+      // Llama o gota animada arriba
+      ctx.fillStyle = isFire ? "#fde047" : "#bae6fd";
+      ctx.beginPath();
+      const sway = Math.sin(t * 3 + (isFire ? 0 : 2)) * 3;
+      ctx.moveTo(cx - 9, p.y + 10);
+      ctx.quadraticCurveTo(cx + sway, p.y - 8, cx + 9, p.y + 10);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+
+      // Ojos
+      const eyeOffset = p.facing * 3;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx - 5 + eyeOffset, cy + 2, 3.5, 0, Math.PI * 2);
+      ctx.arc(cx + 5 + eyeOffset, cy + 2, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(cx - 5 + eyeOffset + p.facing, cy + 2, 1.7, 0, Math.PI * 2);
+      ctx.arc(cx + 5 + eyeOffset + p.facing, cy + 2, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Auto-unirse si entra con ?sala=CODIGO
+    const params = new URLSearchParams(location.search);
+    const salaParam = params.get("sala");
+    if (salaParam) {
+      document.getElementById("joinCode").value = salaParam.toUpperCase();
+      conectarSala(salaParam.toUpperCase());
+    }
+
+    requestAnimationFrame(step);
+  </script>
+</body>
+</html>
