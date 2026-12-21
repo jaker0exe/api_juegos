@@ -233,7 +233,7 @@ function renderState(state) {
 
   const mine = state.my_authored_board;
   const target = state.target_board;
-  const rivalBoard = state.opponent_authored_board;
+  const rivalBoard = state.my_authored_board;
   const twoPlayers = state.players.length >= 2;
 
   if (state.status === "setting_words") {
