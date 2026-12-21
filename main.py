@@ -16,7 +16,7 @@ STATIC_DIR.mkdir(exist_ok=True)
 app = FastAPI(
     title="El Ahorcado Online - Multijugador",
     description="Juego de El Ahorcado para N jugadores en tiempo real con FastAPI y WebSockets.",
-    version="3.1.0",
+    version="3.2.0",
 )
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -55,6 +55,8 @@ class GameRoom:
         self.next_player_num: int = 1
         self.usernames: Dict[str, str] = {}
         self.boards: Dict[str, PlayerBoard] = {}
+        # assignments[guesser] = owner (palabra de 'owner' asignada a 'guesser')
+        self.assignments: Dict[str, str] = {}
         self.status: str = "setting_words"  # setting_words | playing | finished
         self.scores: Dict[str, int] = {}
         self.started_at: Optional[float] = None
@@ -85,27 +87,40 @@ class GameRoom:
             self.player_order.remove(pid)
         self.boards.pop(pid, None)
         self.usernames.pop(pid, None)
+        self.assignments.clear()
         self._recalculate_duration()
 
     def _recalculate_duration(self):
-        # Solo ajusta dinámicamente antes de empezar la ronda
         if self.status == "setting_words":
             count = max(1, len(self.player_order))
             self.round_duration = SECONDS_PER_PLAYER * count
 
+    def _generate_random_assignments(self) -> Dict[str, str]:
+        """Asigna aleatoriamente a cada jugador la palabra de otro jugador (sin autoasignación)."""
+        players = list(self.player_order)
+        n = len(players)
+        if n < 2:
+            return {}
+
+        owners = players[:]
+        for _ in range(200):
+            random.shuffle(owners)
+            if all(guessers != owners[i] for i, guessers in enumerate(players)):
+                return {players[i]: owners[i] for i in range(n)}
+
+        # Respaldo determinista si el rechazo aleatorio no acertó en 200 intentos
+        return {players[i]: players[(i + 1) % n] for i in range(n)}
+
     def get_target_owner(self, pid: str) -> Optional[str]:
         """Devuelve el dueño de la palabra que le toca adivinar a 'pid'."""
-        if len(self.player_order) < 2 or pid not in self.player_order:
-            return None
-        idx = self.player_order.index(pid)
-        return self.player_order[(idx + 1) % len(self.player_order)]
+        return self.assignments.get(pid)
 
     def get_guesser_of(self, owner: str) -> Optional[str]:
-        """Devuelve quién está intentando adivinar la palabra de 'owner'."""
-        if len(self.player_order) < 2 or owner not in self.player_order:
-            return None
-        idx = self.player_order.index(owner)
-        return self.player_order[(idx - 1) % len(self.player_order)]
+        """Devuelve quién está asignado para adivinar la palabra de 'owner'."""
+        for guesser, assigned_owner in self.assignments.items():
+            if assigned_owner == owner:
+                return guesser
+        return None
 
     def current_elapsed(self) -> int:
         if self.status == "playing" and self.started_at is not None:
@@ -153,6 +168,7 @@ class GameRoom:
             "player_id": player_id,
             "players": self.player_order,
             "usernames": {pid: self.usernames.get(pid, pid) for pid in self.player_order},
+            "assignments": dict(self.assignments),
             "ready_count": sum(1 for pid in self.player_order if self.boards[pid].secret_word),
             "status": self.status,
             "elapsed_seconds": self.current_elapsed(),
@@ -245,12 +261,14 @@ class GameRoom:
         if len(self.player_order) >= 2 and all(
             self.boards[pid].secret_word for pid in self.player_order
         ):
+            self.assignments = self._generate_random_assignments()
             self.status = "playing"
             self.start_timer()
 
     def reset_round(self):
         self.stop_timer()
         self.boards = {pid: PlayerBoard(pid) for pid in self.player_order}
+        self.assignments.clear()
         self.status = "setting_words"
         self.started_at = None
         self.elapsed_seconds = 0

@@ -374,10 +374,10 @@ function renderState(state) {
     banner.textContent = "¡Ronda terminada!";
     resultPanel.classList.remove("hidden");
     const allBoards = [...state.other_boards, ...(target ? [target] : [])];
+    const assignments = state.assignments || {};
     const winners = state.players.filter((pid) => {
-      const idx = state.players.indexOf(pid);
-      const owner = state.players[(idx + 1) % state.players.length];
-      return allBoards.find((b) => b && b.owner === owner)?.won;
+      const owner = assignments[pid];
+      return owner && allBoards.find((b) => b && b.owner === owner)?.won;
     });
     const winnerNames = winners.map((pid) => labelForPlayer(state, pid));
     document.getElementById("resultTitle").textContent =
