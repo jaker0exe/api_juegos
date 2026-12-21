@@ -1,54 +1,91 @@
 import json
 import random
-import string
+import re
 from pathlib import Path
-from typing import Dict, Optional, Set
+from typing import Dict, List, Optional, Set
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+STATIC_DIR.mkdir(exist_ok=True)
 
 app = FastAPI(
-    title="Fuego y Agua Online",
-    description="Videojuego cooperativo multijugador en tiempo real con FastAPI y WebSockets.",
+    title="El Ahorcado Online",
+    description="Juego multijugador de El Ahorcado en tiempo real con FastAPI y WebSockets.",
     version="1.0.0",
 )
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+MAX_ERRORS = 6
 
 
 class GameRoom:
     def __init__(self, code: str):
         self.code = code
-        self.connections: Dict[str, WebSocket] = {}
-        self.at_door: Dict[str, bool] = {"fire": False, "water": False}
-        self.level: int = 0
-        self.collected_gems: Set[str] = set()
-        self.levers: Dict[str, bool] = {}
+        self.connections: Dict[str, WebSocket] = {}  # {"p1": ws, "p2": ws}
+        self.setter: str = "p1"  # Quién pone la palabra en esta ronda
+        self.secret_word: str = ""
+        self.hint: str = ""
+        self.guessed_letters: Set[str] = set()
+        self.wrong_letters: List[str] = []
+        self.status: str = "waiting_word"  # waiting_word | playing | won | lost
+        self.scores: Dict[str, int] = {"p1": 0, "p2": 0}
 
-    def reset_level_state(self):
-        self.at_door = {"fire": False, "water": False}
-        self.collected_gems.clear()
-        self.levers.clear()
-
-    def available_role(self) -> Optional[str]:
-        if "fire" not in self.connections:
-            return "fire"
-        if "water" not in self.connections:
-            return "water"
+    def available_player_id(self) -> Optional[str]:
+        if "p1" not in self.connections:
+            return "p1"
+        if "p2" not in self.connections:
+            return "p2"
         return None
 
-    async def send_to(self, role: str, payload: dict):
-        ws = self.connections.get(role)
-        if ws is not None:
-            await ws.send_text(json.dumps(payload))
+    def masked_word(self) -> List[Optional[str]]:
+        result = []
+        for ch in self.secret_word:
+            if ch == " " or ch in self.guessed_letters or self.status in ("won", "lost"):
+                result.append(ch)
+            else:
+                result.append(None)
+        return result
 
-    async def broadcast(self, payload: dict, exclude: Optional[str] = None):
-        msg = json.dumps(payload)
-        for role, ws in list(self.connections.items()):
-            if role != exclude:
-                try:
-                    await ws.send_text(msg)
-                except Exception:
-                    pass
+    def build_state_for(self, player_id: str) -> dict:
+        is_setter = player_id == self.setter
+        return {
+            "type": "state",
+            "room_code": self.code,
+            "player_id": player_id,
+            "players": list(self.connections.keys()),
+            "setter": self.setter,
+            "role": "setter" if is_setter else "guesser",
+            "status": self.status,
+            "word_display": self.masked_word(),
+            "word_length": len(self.secret_word),
+            "secret_word": self.secret_word if (is_setter or self.status in ("won", "lost")) else "",
+            "hint": self.hint,
+            "guessed_letters": sorted(list(self.guessed_letters)),
+            "wrong_letters": self.wrong_letters,
+            "errors": len(self.wrong_letters),
+            "max_errors": MAX_ERRORS,
+            "scores": self.scores,
+        }
+
+    async def broadcast_state(self):
+        for pid, ws in list(self.connections.items()):
+            try:
+                await ws.send_text(json.dumps(self.build_state_for(pid)))
+            except Exception:
+                pass
+
+    def reset_round(self, swap_roles: bool = False):
+        if swap_roles:
+            self.setter = "p2" if self.setter == "p1" else "p1"
+        self.secret_word = ""
+        self.hint = ""
+        self.guessed_letters.clear()
+        self.wrong_letters.clear()
+        self.status = "waiting_word"
 
 
 rooms: Dict[str, GameRoom] = {}
@@ -63,9 +100,22 @@ def _generate_room_code(length: int = 5) -> str:
     return "".join(random.choices(alphabet, k=length + 2))
 
 
+def _normalize_text(text: str) -> str:
+    text = text.strip().upper()
+    replacements = {"Á": "A", "É": "E", "Í": "I", "Ó": "O", "Ú": "U", "Ü": "U"}
+    for src, dst in replacements.items():
+        text = text.replace(src, dst)
+    text = re.sub(r"[^A-ZÑ ]", "", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
 @app.get("/", include_in_schema=False)
 def serve_game():
-    return FileResponse(BASE_DIR / "index.html")
+    estructura_file = STATIC_DIR / "estructura.html"
+    if not estructura_file.exists():
+        raise HTTPException(status_code=404, detail="Falta static/estructura.html")
+    return FileResponse(estructura_file)
 
 
 @app.get("/health")
@@ -80,21 +130,6 @@ def create_room():
     return {"room_code": code}
 
 
-@app.get("/api/rooms/{room_code}")
-def get_room_status(room_code: str):
-    code = room_code.strip().upper()
-    room = rooms.get(code)
-    if not room:
-        raise HTTPException(status_code=404, detail="La sala no existe")
-    players = list(room.connections.keys())
-    return {
-        "room_code": code,
-        "players": players,
-        "full": len(players) >= 2,
-        "level": room.level,
-    }
-
-
 @app.websocket("/ws/{room_code}")
 async def websocket_endpoint(websocket: WebSocket, room_code: str):
     code = room_code.strip().upper()
@@ -103,8 +138,8 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
         room = GameRoom(code)
         rooms[code] = room
 
-    role = room.available_role()
-    if role is None:
+    pid = room.available_player_id()
+    if pid is None:
         await websocket.accept()
         await websocket.send_text(json.dumps({
             "type": "error",
@@ -114,22 +149,8 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
         return
 
     await websocket.accept()
-    room.connections[role] = websocket
-
-    await room.send_to(role, {
-        "type": "init",
-        "role": role,
-        "room_code": code,
-        "level": room.level,
-        "players": list(room.connections.keys()),
-        "collected_gems": list(room.collected_gems),
-        "levers": room.levers,
-    })
-
-    await room.broadcast({
-        "type": "room_status",
-        "players": list(room.connections.keys()),
-    })
+    room.connections[pid] = websocket
+    await room.broadcast_state()
 
     try:
         while True:
@@ -138,83 +159,63 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
             msg_type = data.get("type")
 
             if msg_type == "ping":
-                await room.send_to(role, {"type": "pong"})
+                await websocket.send_text(json.dumps({"type": "pong"}))
 
-            elif msg_type == "state":
-                room.at_door[role] = bool(data.get("at_door", False))
-                await room.broadcast({
-                    "type": "peer_state",
-                    "role": role,
-                    "x": data.get("x", 0),
-                    "y": data.get("y", 0),
-                    "vx": data.get("vx", 0),
-                    "vy": data.get("vy", 0),
-                    "facing": data.get("facing", 1),
-                    "dead": bool(data.get("dead", False)),
-                    "at_door": room.at_door[role],
-                }, exclude=role)
+            elif msg_type == "set_word":
+                if pid != room.setter:
+                    continue
+                word = _normalize_text(str(data.get("word", "")))
+                hint = str(data.get("hint", "")).strip()[:80]
+                if len(word.replace(" ", "")) < 2 or len(word) > 20:
+                    await websocket.send_text(json.dumps({
+                        "type": "notice",
+                        "message": "La palabra debe tener entre 2 y 20 letras."
+                    }))
+                    continue
+                room.secret_word = word
+                room.hint = hint
+                room.guessed_letters.clear()
+                room.wrong_letters.clear()
+                room.status = "playing"
+                await room.broadcast_state()
 
-                if (
-                    "fire" in room.connections
-                    and "water" in room.connections
-                    and room.at_door.get("fire")
-                    and room.at_door.get("water")
-                ):
-                    room.at_door = {"fire": False, "water": False}
-                    await room.broadcast({"type": "level_complete", "level": room.level})
+            elif msg_type == "guess":
+                if pid == room.setter or room.status != "playing":
+                    continue
+                letter = _normalize_text(str(data.get("letter", "")))
+                if len(letter) != 1 or letter == " ":
+                    continue
+                if letter in room.guessed_letters or letter in room.wrong_letters:
+                    continue
 
-            elif msg_type == "collect_gem":
-                gem_id = str(data.get("gem_id", ""))
-                if gem_id and gem_id not in room.collected_gems:
-                    room.collected_gems.add(gem_id)
-                    await room.broadcast({"type": "gem_collected", "gem_id": gem_id})
+                if letter in room.secret_word:
+                    room.guessed_letters.add(letter)
+                    all_found = all(
+                        ch == " " or ch in room.guessed_letters
+                        for ch in room.secret_word
+                    )
+                    if all_found:
+                        room.status = "won"
+                        room.scores[pid] = room.scores.get(pid, 0) + 1
+                else:
+                    room.wrong_letters.append(letter)
+                    if len(room.wrong_letters) >= MAX_ERRORS:
+                        room.status = "lost"
+                        room.scores[room.setter] = room.scores.get(room.setter, 0) + 1
 
-            elif msg_type == "toggle_lever":
-                lever_id = str(data.get("lever_id", ""))
-                if lever_id:
-                    room.levers[lever_id] = not room.levers.get(lever_id, False)
-                    await room.broadcast({
-                        "type": "lever_toggled",
-                        "lever_id": lever_id,
-                        "active": room.levers[lever_id],
-                    })
+                await room.broadcast_state()
 
-            elif msg_type == "plates":
-                await room.broadcast({
-                    "type": "peer_plates",
-                    "role": role,
-                    "plates": data.get("plates", []),
-                }, exclude=role)
-
-            elif msg_type == "died":
-                room.reset_level_state()
-                await room.broadcast({"type": "player_died", "role": role})
-
-            elif msg_type == "restart_level":
-                room.reset_level_state()
-                await room.broadcast({"type": "restart_level"})
-
-            elif msg_type == "next_level":
-                total_levels = int(data.get("total_levels", 3))
-                room.level = (room.level + 1) % max(total_levels, 1)
-                room.reset_level_state()
-                await room.broadcast({"type": "load_level", "level": room.level})
-
-            elif msg_type == "select_level":
-                room.level = max(0, int(data.get("level", 0)))
-                room.reset_level_state()
-                await room.broadcast({"type": "load_level", "level": room.level})
+            elif msg_type == "new_round":
+                swap = bool(data.get("swap", True))
+                room.reset_round(swap_roles=swap)
+                await room.broadcast_state()
 
     except WebSocketDisconnect:
         pass
     finally:
-        if room.connections.get(role) is websocket:
-            del room.connections[role]
-        room.at_door[role] = False
+        if room.connections.get(pid) is websocket:
+            del room.connections[pid]
         if not room.connections:
             rooms.pop(code, None)
         else:
-            await room.broadcast({
-                "type": "room_status",
-                "players": list(room.connections.keys()),
-            })
+            await room.broadcast_state()
