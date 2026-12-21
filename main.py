@@ -16,7 +16,7 @@ STATIC_DIR.mkdir(exist_ok=True)
 app = FastAPI(
     title="El Ahorcado Online - Multijugador",
     description="Juego de El Ahorcado para N jugadores en tiempo real con FastAPI y WebSockets.",
-    version="3.0.0",
+    version="3.1.0",
 )
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -53,6 +53,7 @@ class GameRoom:
         self.connections: Dict[str, WebSocket] = {}
         self.player_order: List[str] = []
         self.next_player_num: int = 1
+        self.usernames: Dict[str, str] = {}
         self.boards: Dict[str, PlayerBoard] = {}
         self.status: str = "setting_words"  # setting_words | playing | finished
         self.scores: Dict[str, int] = {}
@@ -61,13 +62,20 @@ class GameRoom:
         self.round_duration: int = SECONDS_PER_PLAYER
         self.timer_task: Optional[asyncio.Task] = None
 
-    def add_player(self, ws: WebSocket) -> str:
+    def add_player(self, ws: WebSocket, username: str = "") -> str:
         pid = f"J{self.next_player_num}"
         self.next_player_num += 1
         self.connections[pid] = ws
         self.player_order.append(pid)
         self.boards[pid] = PlayerBoard(pid)
         self.scores[pid] = 0
+
+        clean_name = re.sub(r"\s+", " ", (username or "").strip())[:16]
+        existing_lower = {u.lower() for u in self.usernames.values()}
+        if not clean_name or clean_name.lower() in existing_lower:
+            clean_name = pid
+        self.usernames[pid] = clean_name
+
         self._recalculate_duration()
         return pid
 
@@ -76,6 +84,7 @@ class GameRoom:
         if pid in self.player_order:
             self.player_order.remove(pid)
         self.boards.pop(pid, None)
+        self.usernames.pop(pid, None)
         self._recalculate_duration()
 
     def _recalculate_duration(self):
@@ -131,7 +140,11 @@ class GameRoom:
         for pid in self.player_order:
             if pid != target_owner:
                 other_boards.append(
-                    self._serialize_board(pid, player_id, reveal_secret=(pid == player_id or reveal_all))
+                    self._serialize_board(
+                        pid,
+                        player_id,
+                        reveal_secret=(pid == player_id or reveal_all),
+                    )
                 )
 
         return {
@@ -139,13 +152,18 @@ class GameRoom:
             "room_code": self.code,
             "player_id": player_id,
             "players": self.player_order,
+            "usernames": {pid: self.usernames.get(pid, pid) for pid in self.player_order},
             "ready_count": sum(1 for pid in self.player_order if self.boards[pid].secret_word),
             "status": self.status,
             "elapsed_seconds": self.current_elapsed(),
             "round_duration": self.round_duration,
             "scores": {pid: self.scores.get(pid, 0) for pid in self.player_order},
             "my_authored_board": self._serialize_board(player_id, player_id, reveal_secret=True),
-            "target_board": self._serialize_board(target_owner, player_id, reveal_secret=reveal_all) if target_owner else None,
+            "target_board": (
+                self._serialize_board(target_owner, player_id, reveal_secret=reveal_all)
+                if target_owner
+                else None
+            ),
             "other_boards": other_boards,
         }
 
@@ -224,7 +242,9 @@ class GameRoom:
             self._award_points()
 
     def try_start_game(self):
-        if len(self.player_order) >= 2 and all(self.boards[pid].secret_word for pid in self.player_order):
+        if len(self.player_order) >= 2 and all(
+            self.boards[pid].secret_word for pid in self.player_order
+        ):
             self.status = "playing"
             self.start_timer()
 
@@ -291,13 +311,14 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
         await websocket.accept()
         await websocket.send_text(json.dumps({
             "type": "error",
-            "message": "La ronda ya comenzó. Espera a que termine para unirte."
+            "message": "La ronda ya comenzó. Espera a que termine para unirte.",
         }))
         await websocket.close(code=4001)
         return
 
     await websocket.accept()
-    pid = room.add_player(websocket)
+    raw_username = websocket.query_params.get("username", "")
+    pid = room.add_player(websocket, username=raw_username)
     await room.broadcast_state()
 
     try:
@@ -317,7 +338,7 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
                 if len(word.replace(" ", "")) < 2 or len(word) > 20:
                     await websocket.send_text(json.dumps({
                         "type": "notice",
-                        "message": "La palabra debe tener entre 2 y 20 letras."
+                        "message": "La palabra debe tener entre 2 y 20 letras.",
                     }))
                     continue
 

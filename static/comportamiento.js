@@ -11,6 +11,21 @@ function formatTime(totalSeconds) {
   return `${mm}:${ss}`;
 }
 
+function getUsername() {
+  const input = document.getElementById("usernameInput");
+  const raw = (input?.value || "").trim().slice(0, 16);
+  if (raw) {
+    localStorage.setItem("ahorcado_username", raw);
+    return raw;
+  }
+  return localStorage.getItem("ahorcado_username") || "";
+}
+
+function labelForPlayer(state, pid) {
+  if (!pid) return "";
+  return state?.usernames?.[pid] || pid;
+}
+
 function updateTimerUI(elapsed, duration) {
   const remaining = Math.max(0, duration - elapsed);
   const timerBox = document.querySelector(".timer-box");
@@ -52,10 +67,15 @@ function drawHangman(canvas, errors, isRival = false) {
 
 async function crearSala() {
   document.getElementById("lobbyMsg").textContent = "";
+  const username = getUsername();
+  if (!username) {
+    document.getElementById("lobbyMsg").textContent = "Escribe tu nombre de usuario antes de crear la sala.";
+    return;
+  }
   try {
     const res = await fetch("/api/rooms", { method: "POST" });
     const data = await res.json();
-    conectarSala(data.room_code);
+    conectarSala(data.room_code, username);
   } catch {
     document.getElementById("lobbyMsg").textContent = "No se pudo crear la sala.";
   }
@@ -63,17 +83,23 @@ async function crearSala() {
 
 function unirseSala() {
   const code = document.getElementById("joinCode").value.trim().toUpperCase();
+  const username = getUsername();
+  if (!username) {
+    document.getElementById("lobbyMsg").textContent = "Escribe tu nombre de usuario antes de unirte.";
+    return;
+  }
   if (!code) {
     document.getElementById("lobbyMsg").textContent = "Escribe un código de sala.";
     return;
   }
-  conectarSala(code);
+  conectarSala(code, username);
 }
 
-function conectarSala(code) {
+function conectarSala(code, username = getUsername()) {
   roomCode = code.toUpperCase();
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  ws = new WebSocket(`${proto}//${location.host}/ws/${roomCode}`);
+  const query = username ? `?username=${encodeURIComponent(username)}` : "";
+  ws = new WebSocket(`${proto}//${location.host}/ws/${roomCode}${query}`);
 
   ws.onopen = () => {
     document.getElementById("lobbyView").classList.add("hidden");
@@ -219,7 +245,8 @@ function renderScores(state) {
     }
     const item = document.createElement("span");
     const isMe = pid === state.player_id;
-    item.innerHTML = `${pid}${isMe ? " (Tú)" : ""}: <strong>${state.scores[pid] ?? 0}</strong>`;
+    const name = labelForPlayer(state, pid);
+    item.innerHTML = `${name}${isMe ? " (Tú)" : ""}: <strong>${state.scores[pid] ?? 0}</strong>`;
     box.appendChild(item);
   });
 }
@@ -272,6 +299,7 @@ function renderState(state) {
   const mine = state.my_authored_board;
   const target = state.target_board;
   const totalPlayers = state.players.length;
+  const myName = labelForPlayer(state, state.player_id);
 
   if (state.status === "setting_words") {
     banner.textContent =
@@ -281,9 +309,9 @@ function renderState(state) {
     setterPanel.classList.remove("hidden");
     const statusEl = document.getElementById("setterStatus");
     if (mine.has_word) {
-      statusEl.textContent = `✔ Tu palabra está guardada. Esperando a los demás (${state.ready_count}/${totalPlayers})...`;
+      statusEl.textContent = `✔ ${myName}, tu palabra está guardada. Esperando a los demás (${state.ready_count}/${totalPlayers})...`;
     } else {
-      statusEl.textContent = `Escribe tu palabra secreta. (${totalPlayers} conectado${totalPlayers === 1 ? "" : "s"})`;
+      statusEl.textContent = `${myName}, escribe tu palabra secreta. (${totalPlayers} conectado${totalPlayers === 1 ? "" : "s"})`;
     }
     return;
   }
@@ -291,14 +319,14 @@ function renderState(state) {
   duelBoards.classList.remove("hidden");
   duelBoards.innerHTML = "";
 
-  // 1. Tu tablero principal (la palabra que te toca adivinar)
   if (target) {
+    const targetOwnerName = labelForPlayer(state, target.owner);
     const myBadgeText = target.finished
       ? (target.won ? "✔ Adivinaste" : "✘ Ahorcado")
       : `${target.errors}/${target.max_errors} fallos`;
     const myBadgeClass = target.finished ? (target.won ? "ok" : "bad") : "";
     const myCard = createBoardCard({
-      title: `Tu intento (palabra de ${target.owner})`,
+      title: `Tu intento (palabra de ${targetOwnerName})`,
       badgeText: myBadgeText,
       badgeClass: myBadgeClass,
       board: target,
@@ -308,9 +336,10 @@ function renderState(state) {
     duelBoards.appendChild(myCard);
   }
 
-  // 2. Tableros de los demás jugadores (incluyendo quién adivina tu palabra)
   state.other_boards.forEach((b) => {
     const isMyWord = b.owner === state.player_id;
+    const ownerName = labelForPlayer(state, b.owner);
+    const guesserName = labelForPlayer(state, b.guesser);
     const badgeText = b.finished
       ? (b.won ? "✔ Acertó" : "✘ Se ahorcó")
       : `${b.errors}/${b.max_errors} fallos`;
@@ -318,13 +347,13 @@ function renderState(state) {
     const labelText = isMyWord
       ? (state.status === "finished"
           ? `Tu palabra era: ${b.secret_word}`
-          : `Tu palabra (${b.word_length} letras) · Adivina ${b.guesser}`)
+          : `Tu palabra (${b.word_length} letras) · Adivina ${guesserName}`)
       : (state.status === "finished"
-          ? `Palabra de ${b.owner}: ${b.secret_word}`
-          : `Palabra de ${b.owner} · Adivina ${b.guesser}`);
+          ? `Palabra de ${ownerName}: ${b.secret_word}`
+          : `Palabra de ${ownerName} · Adivina ${guesserName}`);
 
     const card = createBoardCard({
-      title: isMyWord ? `${b.guesser} (tu palabra)` : `${b.guesser} (palabra de ${b.owner})`,
+      title: isMyWord ? `${guesserName} (tu palabra)` : `${guesserName} (palabra de ${ownerName})`,
       badgeText,
       badgeClass,
       board: b,
@@ -335,21 +364,24 @@ function renderState(state) {
   });
 
   if (state.status === "playing") {
+    const targetOwnerName = labelForPlayer(state, target?.owner);
     banner.textContent = target?.finished
       ? "¡Terminaste tu palabra! Esperando a que terminen los demás..."
-      : `¡En curso! Adivina la palabra de ${target?.owner}`;
+      : `¡En curso! ${myName}, adivina la palabra de ${targetOwnerName}`;
     keyboardPanel.classList.remove("hidden");
     renderKeyboard(state);
   } else if (state.status === "finished") {
     banner.textContent = "¡Ronda terminada!";
     resultPanel.classList.remove("hidden");
+    const allBoards = [...state.other_boards, ...(target ? [target] : [])];
     const winners = state.players.filter((pid) => {
       const idx = state.players.indexOf(pid);
       const owner = state.players[(idx + 1) % state.players.length];
-      return [...state.other_boards, target].find((b) => b && b.owner === owner)?.won;
+      return allBoards.find((b) => b && b.owner === owner)?.won;
     });
+    const winnerNames = winners.map((pid) => labelForPlayer(state, pid));
     document.getElementById("resultTitle").textContent =
-      winners.length > 0 ? `🏆 Adivinaron: ${winners.join(", ")}` : "😵 Nadie completó su palabra";
+      winnerNames.length > 0 ? `🏆 Adivinaron: ${winnerNames.join(", ")}` : "😵 Nadie completó su palabra";
     document.getElementById("resultSummary").textContent =
       `Tiempo total: ${formatTime(state.elapsed_seconds)} / ${formatTime(state.round_duration)}`;
   }
@@ -364,9 +396,16 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
+const savedUsername = localStorage.getItem("ahorcado_username");
+if (savedUsername) {
+  document.getElementById("usernameInput").value = savedUsername;
+}
+
 const params = new URLSearchParams(location.search);
 const salaParam = params.get("sala");
 if (salaParam) {
   document.getElementById("joinCode").value = salaParam.toUpperCase();
-  conectarSala(salaParam.toUpperCase());
+  if (savedUsername) {
+    conectarSala(salaParam.toUpperCase(), savedUsername);
+  }
 }

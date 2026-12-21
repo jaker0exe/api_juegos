@@ -22,9 +22,12 @@
     <!-- LOBBY -->
     <section id="lobbyView" class="panel lobby-panel">
       <p class="intro-text">
-        Sala para 2 o más jugadores: todos escriben una palabra secreta, se suma <strong>1:30 por cada jugador</strong> conectado y compiten en vivo.
+        Sala para 2 o más jugadores: escribe tu nombre de usuario, todos ponen una palabra secreta, se suma <strong>1:30 por cada jugador</strong> conectado y compiten en vivo.
       </p>
       <div class="lobby-actions">
+        <div class="join-group">
+          <input type="text" id="usernameInput" maxlength="16" placeholder="Tu nombre de usuario" autocomplete="off" />
+        </div>
         <button class="btn primary" onclick="crearSala()">Crear Sala Nueva</button>
         <div class="join-group">
           <input type="text" id="joinCode" maxlength="8" placeholder="CÓDIGO" autocomplete="off" />
