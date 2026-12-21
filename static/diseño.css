@@ -29,7 +29,7 @@ body {
   padding: 20px 16px 40px 16px;
 }
 
-.notebook { width: 100%; max-width: 820px; }
+.notebook { width: 100%; max-width: 1120px; }
 .header { text-align: center; position: relative; margin-bottom: 18px; }
 
 .doodle-letters {
@@ -168,7 +168,12 @@ input[type="text"]:focus {
   font-size: 1.1rem;
 }
 
-.room-box, .score-box, .timer-box { display: flex; align-items: center; gap: 6px; }
+.room-box, .score-box, .timer-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .room-box strong { color: var(--yellow); text-shadow: 0 0 8px rgba(255, 230, 0, 0.6); }
 
 .timer-box {
@@ -199,7 +204,7 @@ input[type="text"]:focus {
 .msg-info { color: var(--green); font-size: 1.08rem; margin-top: 8px; min-height: 1.2em; text-shadow: 0 0 8px rgba(57, 255, 20, 0.5); }
 .msg-error { color: var(--red); font-size: 1.05rem; margin-top: 6px; min-height: 1.2em; text-shadow: 0 0 8px rgba(255, 49, 88, 0.5); }
 
-.duel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.duel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
 .board-card { margin: 0; }
 .board-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
 .board-header h3 { font-size: 1.15rem; }

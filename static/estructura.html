@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>El Ahorcado Online — Duelo Simultáneo</title>
+  <title>El Ahorcado Online — Multijugador</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet" />
@@ -16,13 +16,13 @@
         <span>A</span><span>B</span><span>C</span><span>E</span><span>M</span>
       </div>
       <h1>EL AHORCADO</h1>
-      <p class="subtitle">d u e l o &nbsp; e n &nbsp; v i v o</p>
+      <p class="subtitle">d u e l o &nbsp; m u l t i j u g a d o r</p>
     </header>
 
     <!-- LOBBY -->
     <section id="lobbyView" class="panel lobby-panel">
       <p class="intro-text">
-        Duelo simultáneo para 2 personas: ambos escriben una palabra para el rival, compiten contra el cronómetro y ven en vivo si el otro acierta o falla.
+        Sala para 2 o más jugadores: todos escriben una palabra secreta, se suma <strong>1:30 por cada jugador</strong> conectado y compiten en vivo.
       </p>
       <div class="lobby-actions">
         <button class="btn primary" onclick="crearSala()">Crear Sala Nueva</button>
@@ -42,21 +42,17 @@
           <button id="copyBtn" class="btn-small" onclick="copiarEnlace()">Copiar enlace</button>
         </div>
         <div class="timer-box">
-          ⏱ <strong id="timerText">00:00</strong> <span id="remainingText">/ 02:00</span>
+          ⏱ <strong id="timerText">00:00</strong> <span id="remainingText">/ 01:30</span>
         </div>
-        <div class="score-box">
-          <span>J1: <strong id="scoreP1">0</strong></span>
-          <span>|</span>
-          <span>J2: <strong id="scoreP2">0</strong></span>
-        </div>
+        <div id="scoreBox" class="score-box"></div>
         <button class="btn-small danger" onclick="salirSala()">Salir</button>
       </div>
 
-      <div id="statusBanner" class="status-banner">Esperando al segundo jugador...</div>
+      <div id="statusBanner" class="status-banner">Esperando jugadores...</div>
 
-      <!-- Fase 1: ambos ponen palabra -->
+      <!-- Fase 1: todos ponen palabra -->
       <div id="setterPanel" class="panel setter-panel hidden">
-        <h2>Pon tu palabra secreta para tu rival</h2>
+        <h2>Pon tu palabra secreta para el grupo</h2>
         <div class="setter-form">
           <input type="text" id="secretWordInput" maxlength="20" placeholder="Ej: COMPUTADORA" autocomplete="off" />
           <input type="text" id="hintInput" maxlength="80" placeholder="Pista opcional (ej: máquina)" autocomplete="off" />
@@ -66,32 +62,10 @@
         <p id="setterMsg" class="msg-error"></p>
       </div>
 
-      <!-- Fase 2: duelo en tiempo real (2 tableros) -->
-      <div id="duelBoards" class="duel-grid hidden">
-        <article class="panel board-card">
-          <div class="board-header">
-            <h3>Tu intento (palabra del rival)</h3>
-            <span id="myBoardBadge" class="badge">Jugando</span>
-          </div>
-          <canvas id="myCanvas" width="220" height="190"></canvas>
-          <div id="myWordDisplay" class="word-display compact"></div>
-          <p id="myHintDisplay" class="hint-display hidden"></p>
-          <p id="myLastGuess" class="last-guess"></p>
-        </article>
+      <!-- Fase 2: tableros dinámicos -->
+      <div id="duelBoards" class="duel-grid hidden"></div>
 
-        <article class="panel board-card rival-card">
-          <div class="board-header">
-            <h3>Rival (tu palabra)</h3>
-            <span id="rivalBoardBadge" class="badge">En vivo</span>
-          </div>
-          <canvas id="rivalCanvas" width="220" height="190"></canvas>
-          <div id="rivalWordDisplay" class="word-display compact"></div>
-          <p id="rivalSecretLabel" class="hint-display"></p>
-          <p id="rivalLastGuess" class="last-guess"></p>
-        </article>
-      </div>
-
-      <!-- Teclado para adivinar la palabra del rival -->
+      <!-- Teclado para adivinar tu palabra asignada -->
       <div id="keyboardPanel" class="keyboard hidden"></div>
 
       <!-- Fin de ronda -->
@@ -99,7 +73,7 @@
         <h2 id="resultTitle"></h2>
         <p id="resultSummary"></p>
         <div class="result-actions">
-          <button class="btn primary" onclick="nuevaRonda()">Nueva Ronda (Ambos ponen palabra)</button>
+          <button class="btn primary" onclick="nuevaRonda()">Nueva Ronda (Todos ponen palabra)</button>
         </div>
       </div>
     </section>
