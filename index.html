@@ -13,10 +13,7 @@
       --text: #f1f5f9;
       --muted: #94a3b8;
       --fire: #ff5722;
-      --fire-glow: rgba(255, 87, 34, 0.35);
       --water: #38bdf8;
-      --water-glow: rgba(56, 189, 248, 0.35);
-      --acid: #22c55e;
       --gold: #facc15;
     }
 
@@ -33,8 +30,8 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 16px;
-      gap: 14px;
+      padding: 14px;
+      gap: 12px;
     }
 
     header {
@@ -48,7 +45,7 @@
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 12px 18px;
+      padding: 10px 18px;
     }
 
     .brand {
@@ -57,7 +54,6 @@
       gap: 10px;
       font-weight: 800;
       font-size: 1.15rem;
-      letter-spacing: 0.3px;
     }
 
     .brand .fire-txt { color: #fb923c; }
@@ -67,8 +63,8 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
-      font-size: 0.88rem;
+      gap: 8px;
+      font-size: 0.86rem;
     }
 
     .pill {
@@ -82,7 +78,7 @@
 
     .pill.fire { border-color: var(--fire); color: #fdba74; }
     .pill.water { border-color: var(--water); color: #7dd3fc; }
-    .pill.ok { border-color: #10b981; color: #6ee7b7; }
+    .pill.timer { border-color: var(--gold); color: #fde047; font-family: ui-monospace, monospace; }
 
     .lobby {
       width: 100%;
@@ -102,33 +98,18 @@
       gap: 12px;
     }
 
-    .card h2 {
-      font-size: 1.05rem;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .card h2 { font-size: 1.05rem; }
+    .card p { font-size: 0.86rem; color: var(--muted); line-height: 1.45; }
 
-    .card p {
-      font-size: 0.86rem;
-      color: var(--muted);
-      line-height: 1.45;
-    }
-
-    .row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     input[type="text"], select {
       background: #0b1120;
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 9px 12px;
+      padding: 8px 12px;
       border-radius: 9px;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       outline: none;
     }
 
@@ -136,7 +117,7 @@
       text-transform: uppercase;
       letter-spacing: 2px;
       font-weight: 700;
-      width: 150px;
+      width: 145px;
     }
 
     input:focus, select:focus { border-color: var(--water); }
@@ -144,9 +125,9 @@
     button {
       border: none;
       border-radius: 9px;
-      padding: 9px 15px;
+      padding: 9px 14px;
       font-weight: 700;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       cursor: pointer;
       color: #fff;
       background: linear-gradient(135deg, #0284c7, #0ea5e9);
@@ -174,8 +155,8 @@
     }
 
     .room-code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 1.2rem;
+      font-family: ui-monospace, monospace;
+      font-size: 1.15rem;
       font-weight: 800;
       letter-spacing: 3px;
       color: var(--gold);
@@ -189,24 +170,19 @@
       position: relative;
       width: 100%;
       max-width: 980px;
-      background: #090d16;
+      background: #1a180a;
       border: 2px solid var(--border);
       border-radius: 14px;
       overflow: hidden;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
     }
 
-    canvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      background: #141923;
-    }
+    canvas { display: block; width: 100%; height: auto; }
 
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(9, 13, 22, 0.82);
+      background: rgba(9, 13, 22, 0.84);
       backdrop-filter: blur(4px);
       display: flex;
       flex-direction: column;
@@ -217,10 +193,8 @@
       padding: 20px;
     }
 
-    .overlay.hidden { display: none; }
-    .hidden { display: none !important; }
-
-    .overlay h3 { font-size: 1.7rem; }
+    .overlay.hidden, .hidden { display: none !important; }
+    .overlay h3 { font-size: 1.65rem; }
     .overlay p { color: var(--muted); max-width: 440px; }
 
     .controls-bar {
@@ -247,20 +221,11 @@
       gap: 12px;
     }
 
-    .touch-group {
-      display: flex;
-      gap: 8px;
-    }
-
+    .touch-group { display: flex; gap: 8px; }
     .touch-btn {
-      width: 56px;
-      height: 52px;
-      font-size: 1.2rem;
-      border-radius: 12px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      user-select: none;
-      touch-action: none;
+      width: 56px; height: 52px; font-size: 1.2rem; border-radius: 12px;
+      background: var(--panel-2); border: 1px solid var(--border);
+      user-select: none; touch-action: none;
     }
 
     @media (pointer: coarse), (max-width: 720px) {
@@ -275,7 +240,8 @@
     </div>
     <div class="hud">
       <span class="pill" id="hudMode">Modo: Sin iniciar</span>
-      <span class="pill" id="hudLevel">Nivel 1 / 3</span>
+      <span class="pill timer" id="hudTimer">00:00</span>
+      <span class="pill" id="hudLevel">Nivel 1 / 4</span>
       <span class="pill" id="hudGems">Gemas: 0 / 0</span>
     </div>
   </header>
@@ -283,7 +249,7 @@
   <section class="lobby" id="lobbyView">
     <div class="card">
       <h2>🌐 Jugar en Línea (2 dispositivos)</h2>
-      <p>Crea una sala y pásale el código a tu amigo para que entre desde otra computadora o celular. El anfitrión controla a <strong>Fuego 🔥</strong> y el invitado a <strong>Agua 💧</strong>.</p>
+      <p>Crea una sala y comparte el código con tu amigo para jugar desde otro dispositivo. El anfitrión es <strong>Fuego 🔥</strong> y el invitado <strong>Agua 💧</strong>.</p>
       <div class="row">
         <button class="fire-btn" onclick="crearSala()">Crear Sala Nueva</button>
         <input type="text" id="joinCode" maxlength="8" placeholder="CÓDIGO" />
@@ -294,7 +260,7 @@
 
     <div class="card">
       <h2>🎮 Jugar Local (mismo teclado)</h2>
-      <p>Prueba o juega en la misma pantalla: <strong>Fuego 🔥</strong> usa <strong>W / A / D</strong> y <strong>Agua 💧</strong> usa las <strong>Flechas (↑ ← →)</strong>.</p>
+      <p><strong>Fuego 🔥</strong> usa <strong>W / A / D</strong> y <strong>Agua 💧</strong> usa las <strong>Flechas (↑ ← →)</strong>. Presiona <strong>R</strong> para reiniciar el nivel.</p>
       <div class="row">
         <button class="success" onclick="iniciarLocal()">Iniciar Modo Local (2P)</button>
       </div>
@@ -310,9 +276,10 @@
     </div>
     <div class="row">
       <select id="levelSelect" onchange="cambiarNivel(parseInt(this.value, 10))">
-        <option value="0">Nivel 1: Templo Inicial</option>
-        <option value="1">Nivel 2: Puentes y Palancas</option>
-        <option value="2">Nivel 3: Cámara Cooperativa</option>
+        <option value="0">Nivel 1: El Viento y la Cadena</option>
+        <option value="1">Nivel 2: El Valle Dividido</option>
+        <option value="2">Nivel 3: Laberinto de Palancas</option>
+        <option value="3">Nivel 4: Especial Navideño 🎄</option>
       </select>
       <button class="secondary" onclick="reiniciarNivel()">Reiniciar (R)</button>
       <button class="secondary" onclick="volverLobby()">Salir</button>
@@ -350,157 +317,335 @@
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
     const W = 960, H = 540;
-    const GRAVITY = 0.52;
+    const GRAVITY = 0.50;
     const MOVE_SPEED = 4.2;
-    const JUMP_VEL = -10.8;
+    const JUMP_VEL = -11.2;
 
-    // Definición de los 3 niveles cooperativos
+    // 4 niveles: 3 basados en los mapas clásicos del templo + 1 especial navideño
     const LEVELS = [
+      // NIVEL 1: Basado en imagen 1 (spawn arriba derecha, viento, agua central, puente colgante, puertas abajo izquierda)
       {
-        name: "Nivel 1: Templo Inicial",
-        fireSpawn: { x: 48, y: 472 },
-        waterSpawn: { x: 102, y: 472 },
+        name: "Nivel 1: El Viento y la Cadena",
+        theme: "temple",
+        fireSpawn: { x: 815, y: 65 },
+        waterSpawn: { x: 875, y: 65 },
         solids: [
-          { x: 0, y: 0, w: 960, h: 20 },
-          { x: 0, y: 520, w: 960, h: 20 },
-          { x: 0, y: 0, w: 20, h: 540 },
-          { x: 940, y: 0, w: 20, h: 540 },
-          // Escalón derecho hacia piso 2
-          { x: 810, y: 445, w: 130, h: 20 },
-          // Piso 2 central
-          { x: 190, y: 370, w: 620, h: 20 },
-          // Escalón izquierdo hacia piso 3
-          { x: 50, y: 295, w: 120, h: 20 },
-          // Piso 3 superior
-          { x: 190, y: 220, w: 710, h: 20 },
+          { x: 0, y: 0, w: 960, h: 18 },
+          { x: 0, y: 522, w: 960, h: 18 },
+          { x: 0, y: 0, w: 18, h: 540 },
+          { x: 942, y: 0, w: 18, h: 540 },
+
+          // Plataforma superior derecha (spawn)
+          { x: 635, y: 112, w: 307, h: 20 },
+          // Bloque colgante arriba centro
+          { x: 455, y: 18, w: 46, h: 155 },
+          // Repisa botón arriba izquierda
+          { x: 18, y: 92, w: 120, h: 18 },
+          // Muro izquierdo superior
+          { x: 230, y: 18, w: 20, h: 245 },
+          // Repisa gema roja izquierda
+          { x: 125, y: 175, w: 110, h: 18 },
+          // Piso medio izquierdo + palanca
+          { x: 155, y: 262, w: 285, h: 20 },
+          // Cuenco de agua centro + bajada derecha
+          { x: 330, y: 172, w: 70, h: 18 },
+          { x: 380, y: 192, w: 175, h: 20 },
+          { x: 545, y: 172, w: 235, h: 20 },
+          // Columna derecha bajada
+          { x: 760, y: 172, w: 20, h: 225 },
+          // Repisa derecha viento / gemas
+          { x: 840, y: 172, w: 102, h: 18 },
+          { x: 840, y: 285, w: 102, h: 18 },
+          // Repisa escalón izquierdo abajo
+          { x: 18, y: 365, w: 135, h: 20 },
+          // Plataforma puertas abajo izquierda y techo sobre puertas
+          { x: 18, y: 445, w: 235, h: 20 },
+          { x: 235, y: 445, w: 20, h: 77 },
+          // Plataforma inferior derecha (palanca)
+          { x: 745, y: 445, w: 197, h: 20 },
+        ],
+        // Puente colgante con cadena (oscila suavemente en el centro inferior)
+        movingPlatforms: [
+          { x: 445, y: 418, w: 185, h: 18, baseX: 445, ampX: 35, speed: 0.018, chainAnchorY: 295 }
+        ],
+        winds: [
+          { x: 645, y: 122, w: 250, h: 48, vx: -0.35, vy: 0 }
         ],
         hazards: [
-          { x: 240, y: 512, w: 115, h: 12, kind: "lava" },
-          { x: 450, y: 512, w: 115, h: 12, kind: "water" },
-          { x: 655, y: 512, w: 95, h: 12, kind: "acid" },
+          { x: 402, y: 186, w: 132, h: 10, kind: "water" },
+          { x: 255, y: 514, w: 490, h: 12, kind: "acid" },
         ],
         gates: [
-          { id: "g1", x: 475, y: 280, w: 22, h: 90, openOffsetY: -86, color: "#facc15", byPlates: ["p1", "p2"], byLever: null },
+          // Puerta azul horizontal sobre las salidas
+          { id: "g_door", x: 105, y: 445, w: 72, h: 16, openOffsetX: -70, openOffsetY: 0, color: "#38bdf8", byPlates: [], byLever: "l_bottom" },
+          // Puerta blanca vertical derecha
+          { id: "g_right", x: 822, y: 465, w: 18, h: 57, openOffsetX: 0, openOffsetY: -54, color: "#fde047", byPlates: ["p_top"], byLever: "l_mid" },
         ],
         plates: [
-          { id: "p1", x: 250, y: 362, w: 50, h: 8, color: "#facc15" },
-          { id: "p2", x: 540, y: 362, w: 50, h: 8, color: "#facc15" },
-        ],
-        levers: [],
-        gems: [
-          { id: "n1_f1", x: 295, y: 486, type: "fire" },
-          { id: "n1_w1", x: 505, y: 486, type: "water" },
-          { id: "n1_f2", x: 360, y: 336, type: "fire" },
-          { id: "n1_w2", x: 640, y: 336, type: "water" },
-          { id: "n1_f3", x: 420, y: 186, type: "fire" },
-          { id: "n1_w3", x: 560, y: 186, type: "water" },
-        ],
-        doors: {
-          fire: { x: 745, y: 162, w: 42, h: 58 },
-          water: { x: 815, y: 162, w: 42, h: 58 },
-        },
-      },
-      {
-        name: "Nivel 2: Puentes y Palancas",
-        fireSpawn: { x: 48, y: 472 },
-        waterSpawn: { x: 102, y: 472 },
-        solids: [
-          { x: 0, y: 0, w: 960, h: 20 },
-          { x: 0, y: 520, w: 960, h: 20 },
-          { x: 0, y: 0, w: 20, h: 540 },
-          { x: 940, y: 0, w: 20, h: 540 },
-          { x: 810, y: 445, w: 130, h: 20 },
-          { x: 230, y: 370, w: 570, h: 20 },
-          { x: 50, y: 295, w: 140, h: 20 },
-          { x: 210, y: 220, w: 690, h: 20 },
-        ],
-        hazards: [
-          { x: 230, y: 512, w: 145, h: 12, kind: "lava" },
-          { x: 510, y: 512, w: 145, h: 12, kind: "water" },
-          { x: 455, y: 362, w: 95, h: 12, kind: "acid" },
-        ],
-        gates: [
-          { id: "g1", x: 520, y: 130, w: 22, h: 90, openOffsetY: -86, color: "#38bdf8", byPlates: [], byLever: "l1" },
-          { id: "g2", x: 645, y: 130, w: 22, h: 90, openOffsetY: -86, color: "#facc15", byPlates: ["p1", "p2"], byLever: null },
-        ],
-        plates: [
-          { id: "p1", x: 340, y: 212, w: 50, h: 8, color: "#facc15" },
-          { id: "p2", x: 700, y: 212, w: 50, h: 8, color: "#facc15" },
+          { id: "p_top", x: 48, y: 84, w: 48, h: 8, color: "#f97316" },
         ],
         levers: [
-          { id: "l1", x: 300, y: 344, color: "#38bdf8" },
+          { id: "l_mid", x: 382, y: 238, color: "#facc15" },
+          { id: "l_bottom", x: 885, y: 498, color: "#38bdf8" },
         ],
         gems: [
-          { id: "n2_f1", x: 300, y: 486, type: "fire" },
-          { id: "n2_w1", x: 580, y: 486, type: "water" },
-          { id: "n2_f2", x: 640, y: 336, type: "fire" },
-          { id: "n2_w2", x: 115, y: 261, type: "water" },
-          { id: "n2_f3", x: 440, y: 186, type: "fire" },
-          { id: "n2_w3", x: 580, y: 186, type: "water" },
+          { id: "l1_f1", x: 700, y: 82, type: "fire" },
+          { id: "l1_w1", x: 752, y: 82, type: "water" },
+          { id: "l1_f2", x: 650, y: 146, type: "fire" },
+          { id: "l1_w2", x: 700, y: 146, type: "water" },
+          { id: "l1_w3", x: 365, y: 132, type: "water" },
+          { id: "l1_f3", x: 165, y: 142, type: "fire" },
+          { id: "l1_f4", x: 185, y: 232, type: "fire" },
+          { id: "l1_w4", x: 75, y: 330, type: "water" },
+          { id: "l1_w5", x: 365, y: 330, type: "water" },
+          { id: "l1_f5", x: 415, y: 330, type: "fire" },
+          { id: "l1_f6", x: 880, y: 252, type: "fire" },
+          { id: "l1_w6", x: 880, y: 375, type: "water" },
         ],
         doors: {
-          fire: { x: 765, y: 162, w: 42, h: 58 },
-          water: { x: 830, y: 162, w: 42, h: 58 },
+          fire: { x: 42, y: 465, w: 40, h: 57 },
+          water: { x: 112, y: 465, w: 40, h: 57 },
         },
       },
+
+      // NIVEL 2: Basado en imagen 2 (spawn arriba centro, lava/agua arriba, islas sobre ácido abajo, puertas opuestas)
       {
-        name: "Nivel 3: Cámara Cooperativa",
-        fireSpawn: { x: 52, y: 472 },
+        name: "Nivel 2: El Valle Dividido",
+        theme: "temple",
+        fireSpawn: { x: 425, y: 92 },
+        waterSpawn: { x: 465, y: 92 },
+        solids: [
+          { x: 0, y: 0, w: 960, h: 18 },
+          { x: 0, y: 522, w: 960, h: 18 },
+          { x: 0, y: 0, w: 18, h: 540 },
+          { x: 942, y: 0, w: 18, h: 540 },
+
+          // Cumbre central
+          { x: 390, y: 142, w: 120, h: 20 },
+          // Camino izquierdo arriba (lava)
+          { x: 120, y: 100, w: 195, h: 20 },
+          { x: 18, y: 165, w: 115, h: 20 },
+          // Cuenco agua izquierda
+          { x: 170, y: 168, w: 185, h: 20 },
+          // Repisa palanca azul izquierda
+          { x: 75, y: 248, w: 280, h: 20 },
+          // Camino derecho arriba (dos lavas)
+          { x: 520, y: 165, w: 220, h: 20 },
+          { x: 825, y: 148, w: 117, h: 20 },
+          // Puente horizontal azul derecha
+          { x: 700, y: 235, w: 95, h: 18 },
+          // Repisa media agua derecha
+          { x: 445, y: 278, w: 150, h: 20 },
+          // Repisa larga inferior izquierda (agua)
+          { x: 18, y: 358, w: 410, h: 20 },
+          // Subida derecha hacia puerta Fuego
+          { x: 675, y: 358, w: 267, h: 20 },
+          { x: 845, y: 418, w: 97, h: 20 },
+          // Islas sobre el ácido inferior
+          { x: 190, y: 465, w: 72, h: 18 },
+          { x: 315, y: 445, w: 78, h: 18 },
+          { x: 455, y: 425, w: 130, h: 18 },
+          { x: 645, y: 455, w: 80, h: 18 },
+          { x: 775, y: 468, w: 75, h: 18 },
+        ],
+        movingPlatforms: [],
+        winds: [],
+        hazards: [
+          { x: 145, y: 94, w: 135, h: 10, kind: "lava" },
+          { x: 195, y: 162, w: 120, h: 10, kind: "water" },
+          { x: 535, y: 159, w: 75, h: 10, kind: "lava" },
+          { x: 640, y: 159, w: 65, h: 10, kind: "lava" },
+          { x: 105, y: 352, w: 95, h: 10, kind: "water" },
+          { x: 255, y: 352, w: 95, h: 10, kind: "water" },
+          { x: 795, y: 352, w: 95, h: 10, kind: "water" },
+          { x: 115, y: 514, w: 827, h: 12, kind: "acid" },
+        ],
+        gates: [
+          { id: "g_topL", x: 300, y: 18, w: 20, h: 82, openOffsetX: 0, openOffsetY: -78, color: "#facc15", byPlates: [], byLever: "l_topR" },
+          { id: "g_midR", x: 795, y: 235, w: 85, h: 18, openOffsetX: 82, openOffsetY: 0, color: "#38bdf8", byPlates: [], byLever: "l_midL" },
+        ],
+        plates: [],
+        levers: [
+          { id: "l_midL", x: 245, y: 224, color: "#38bdf8" },
+          { id: "l_topR", x: 875, y: 124, color: "#facc15" },
+        ],
+        gems: [
+          { id: "l2_f1", x: 215, y: 55, type: "fire" },
+          { id: "l2_w1", x: 355, y: 120, type: "water" },
+          { id: "l2_w2", x: 170, y: 215, type: "water" },
+          { id: "l2_f2", x: 595, y: 118, type: "fire" },
+          { id: "l2_f3", x: 885, y: 78, type: "fire" },
+          { id: "l2_w3", x: 750, y: 138, type: "water" },
+          { id: "l2_f4", x: 580, y: 228, type: "fire" },
+          { id: "l2_w4", x: 845, y: 292, type: "water" },
+          { id: "l2_f5", x: 330, y: 318, type: "fire" },
+          { id: "l2_w5", x: 650, y: 355, type: "water" },
+          { id: "l2_f6", x: 345, y: 412, type: "fire" },
+          { id: "l2_w6", x: 720, y: 465, type: "water" },
+        ],
+        doors: {
+          water: { x: 34, y: 465, w: 42, h: 57 },
+          fire: { x: 880, y: 361, w: 42, h: 57 },
+        },
+      },
+
+      // NIVEL 3: Basado en imagen 3 (Fuego abajo izq, Agua arriba der, 5 palancas/puertas de colores, diamante verde + puertas arriba izq)
+      {
+        name: "Nivel 3: Laberinto de Palancas",
+        theme: "temple",
+        fireSpawn: { x: 105, y: 472 },
+        waterSpawn: { x: 775, y: 72 },
+        solids: [
+          { x: 0, y: 0, w: 960, h: 18 },
+          { x: 0, y: 522, w: 960, h: 18 },
+          { x: 0, y: 0, w: 18, h: 540 },
+          { x: 942, y: 0, w: 18, h: 540 },
+
+          // Plataforma superior puertas (arriba izquierda)
+          { x: 18, y: 112, w: 290, h: 20 },
+          // Plataforma superior derecha (Agua + 3 palancas)
+          { x: 375, y: 122, w: 465, h: 20 },
+          // Nivel 2 izquierdo (gema verde + palanca azul)
+          { x: 18, y: 208, w: 120, h: 18 },
+          { x: 205, y: 208, w: 125, h: 18 },
+          // Nivel 2 derecho
+          { x: 635, y: 208, w: 125, h: 18 },
+          { x: 825, y: 208, w: 117, h: 18 },
+          // Nivel 3 centro-izquierda y centro-derecha
+          { x: 18, y: 302, w: 305, h: 18 },
+          { x: 390, y: 302, w: 315, h: 18 },
+          { x: 820, y: 302, w: 122, h: 18 },
+          // Nivel 4 inferior
+          { x: 18, y: 405, w: 135, h: 18 },
+          { x: 215, y: 405, w: 345, h: 18 },
+          { x: 645, y: 405, w: 110, h: 18 },
+          { x: 825, y: 405, w: 117, h: 18 },
+          // Bloque central base
+          { x: 290, y: 445, w: 410, h: 77 },
+        ],
+        movingPlatforms: [],
+        winds: [],
+        hazards: [],
+        gates: [
+          // Puerta azul vertical arriba (separa Agua de las salidas)
+          { id: "g_blue", x: 380, y: 18, w: 18, h: 104, openOffsetX: 0, openOffsetY: -98, color: "#38bdf8", byPlates: [], byLever: "l_blue" },
+          // Puerta morada abajo izq (sobre Fuego)
+          { id: "g_purple_h", x: 145, y: 405, w: 72, h: 18, openOffsetX: 68, openOffsetY: 0, color: "#c084fc", byPlates: [], byLever: "l_purple" },
+          // Puerta morada vertical derecha
+          { id: "g_purple_v", x: 720, y: 226, w: 18, h: 76, openOffsetX: 0, openOffsetY: -72, color: "#c084fc", byPlates: [], byLever: "l_purple" },
+          // Puerta verde arriba izq (debajo de salidas)
+          { id: "g_green_h1", x: 130, y: 208, w: 78, h: 18, openOffsetX: 74, openOffsetY: 0, color: "#4ade80", byPlates: [], byLever: "l_green" },
+          // Puerta verde vertical centro-izq
+          { id: "g_green_v", x: 388, y: 320, w: 18, h: 85, openOffsetX: 0, openOffsetY: -80, color: "#4ade80", byPlates: [], byLever: "l_green" },
+          // Puerta blanca centro-izq y centro-der
+          { id: "g_white_1", x: 318, y: 302, w: 74, h: 18, openOffsetX: 70, openOffsetY: 0, color: "#e2e8f0", byPlates: [], byLever: "l_white" },
+          { id: "g_white_2", x: 558, y: 405, w: 88, h: 18, openOffsetX: 82, openOffsetY: 0, color: "#e2e8f0", byPlates: [], byLever: "l_white" },
+          // Puerta naranja derecha
+          { id: "g_orange_h", x: 840, y: 122, w: 102, h: 20, openOffsetX: 98, openOffsetY: 0, color: "#fb923c", byPlates: [], byLever: "l_orange" },
+        ],
+        plates: [],
+        levers: [
+          { id: "l_purple", x: 455, y: 98, color: "#c084fc" },
+          { id: "l_green", x: 560, y: 98, color: "#4ade80" },
+          { id: "l_white", x: 670, y: 98, color: "#e2e8f0" },
+          { id: "l_blue", x: 255, y: 184, color: "#38bdf8" },
+          { id: "l_orange", x: 878, y: 381, color: "#fb923c" },
+        ],
+        gems: [
+          { id: "l3_green", x: 75, y: 170, type: "both" },
+          { id: "l3_f1", x: 180, y: 365, type: "fire" },
+          { id: "l3_w1", x: 500, y: 265, type: "water" },
+          { id: "l3_f2", x: 885, y: 265, type: "fire" },
+          { id: "l3_w2", x: 690, y: 170, type: "water" },
+        ],
+        doors: {
+          fire: { x: 65, y: 55, w: 40, h: 57 },
+          water: { x: 135, y: 55, w: 40, h: 57 },
+        },
+      },
+
+      // NIVEL 4: Adicional Navideño con el mismo estilo de templo-puzzle
+      {
+        name: "Nivel 4: Especial Navideño 🎄",
+        theme: "christmas",
+        fireSpawn: { x: 48, y: 472 },
         waterSpawn: { x: 876, y: 472 },
         solids: [
-          { x: 0, y: 0, w: 960, h: 20 },
-          { x: 0, y: 520, w: 960, h: 20 },
-          { x: 0, y: 0, w: 20, h: 540 },
-          { x: 940, y: 0, w: 20, h: 540 },
-          // Plataforma central baja
-          { x: 370, y: 445, w: 220, h: 20 },
-          // Alas izquierda y derecha
-          { x: 40, y: 370, w: 270, h: 20 },
-          { x: 650, y: 370, w: 270, h: 20 },
-          // Escalones hacia arriba
-          { x: 250, y: 295, w: 130, h: 20 },
-          { x: 580, y: 295, w: 130, h: 20 },
-          // Puente superior final
-          { x: 330, y: 215, w: 300, h: 20 },
+          { x: 0, y: 0, w: 960, h: 18 },
+          { x: 0, y: 522, w: 960, h: 18 },
+          { x: 0, y: 0, w: 18, h: 540 },
+          { x: 942, y: 0, w: 18, h: 540 },
+
+          // Escalones inferiores hacia el centro
+          { x: 350, y: 446, w: 260, h: 20 },
+          // Alas navideñas nivel 2
+          { x: 18, y: 366, w: 280, h: 20 },
+          { x: 662, y: 366, w: 280, h: 20 },
+          // Escalones nivel 3
+          { x: 245, y: 282, w: 145, h: 20 },
+          { x: 570, y: 282, w: 145, h: 20 },
+          // Piso superior del árbol / estrella
+          { x: 310, y: 198, w: 340, h: 20 },
+          // Repisas laterales arriba
+          { x: 40, y: 140, w: 140, h: 18 },
+          { x: 780, y: 140, w: 140, h: 18 },
+        ],
+        movingPlatforms: [
+          { x: 165, y: 215, w: 72, h: 16, baseX: 165, ampX: 35, speed: 0.022, chainAnchorY: 18 },
+          { x: 725, y: 215, w: 72, h: 16, baseX: 725, ampX: -35, speed: 0.022, chainAnchorY: 18 },
+        ],
+        winds: [
+          { x: 430, y: 245, w: 100, h: 185, vx: 0, vy: -0.58 }
         ],
         hazards: [
-          { x: 180, y: 512, w: 120, h: 12, kind: "water" },
-          { x: 660, y: 512, w: 120, h: 12, kind: "lava" },
-          { x: 430, y: 512, w: 100, h: 12, kind: "acid" },
+          { x: 155, y: 514, w: 135, h: 12, kind: "water" },
+          { x: 670, y: 514, w: 135, h: 12, kind: "lava" },
+          { x: 425, y: 514, w: 110, h: 12, kind: "acid" },
         ],
         gates: [
-          { id: "g1", x: 345, y: 125, w: 22, h: 90, openOffsetY: -86, color: "#fb923c", byPlates: ["pRight"], byLever: null },
-          { id: "g2", x: 593, y: 125, w: 22, h: 90, openOffsetY: -86, color: "#38bdf8", byPlates: [], byLever: "lLeft" },
+          { id: "g_xmas1", x: 335, y: 114, w: 20, h: 84, openOffsetX: 0, openOffsetY: -80, color: "#ef4444", byPlates: ["p_xmasR"], byLever: "l_xmasL" },
+          { id: "g_xmas2", x: 605, y: 114, w: 20, h: 84, openOffsetX: 0, openOffsetY: -80, color: "#22c55e", byPlates: ["p_xmasL"], byLever: "l_xmasR" },
         ],
         plates: [
-          { id: "pRight", x: 780, y: 362, w: 54, h: 8, color: "#fb923c" },
+          { id: "p_xmasL", x: 95, y: 358, w: 48, h: 8, color: "#22c55e" },
+          { id: "p_xmasR", x: 815, y: 358, w: 48, h: 8, color: "#ef4444" },
         ],
         levers: [
-          { id: "lLeft", x: 130, y: 344, color: "#38bdf8" },
+          { id: "l_xmasL", x: 105, y: 116, color: "#ef4444" },
+          { id: "l_xmasR", x: 855, y: 116, color: "#22c55e" },
         ],
         gems: [
-          { id: "n3_w1", x: 240, y: 486, type: "water" },
-          { id: "n3_f1", x: 720, y: 486, type: "fire" },
-          { id: "n3_f2", x: 480, y: 410, type: "fire" },
-          { id: "n3_w2", x: 210, y: 336, type: "water" },
-          { id: "n3_f3", x: 710, y: 336, type: "fire" },
-          { id: "n3_w3", x: 480, y: 180, type: "water" },
+          { id: "l4_w1", x: 222, y: 482, type: "water" },
+          { id: "l4_f1", x: 738, y: 482, type: "fire" },
+          { id: "l4_f2", x: 480, y: 410, type: "fire" },
+          { id: "l4_w2", x: 110, y: 100, type: "water" },
+          { id: "l4_f3", x: 850, y: 100, type: "fire" },
+          { id: "l4_star", x: 480, y: 105, type: "both" },
         ],
         doors: {
-          fire: { x: 405, y: 157, w: 42, h: 58 },
-          water: { x: 512, y: 157, w: 42, h: 58 },
+          fire: { x: 405, y: 141, w: 42, h: 57 },
+          water: { x: 513, y: 141, w: 42, h: 57 },
         },
       }
     ];
 
+    // Copos de nieve para el Nivel 4 Navideño
+    const snowflakes = Array.from({ length: 65 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 1.5 + Math.random() * 2.5,
+      s: 0.6 + Math.random() * 1.1,
+    }));
+
     let mode = null; // "online" | "local"
-    let myRole = "fire"; // "fire" | "water"
+    let myRole = "fire";
     let roomCode = "";
     let ws = null;
     let pingTimer = null;
     let currentLevelIdx = 0;
     let levelFinished = false;
     let connectedPlayers = [];
+    let levelStartTime = 0;
 
     let collectedGems = new Set();
     let leverStates = {};
@@ -510,19 +655,10 @@
 
     function createPlayer(role, spawn) {
       return {
-        role,
-        x: spawn.x,
-        y: spawn.y,
-        w: 28,
-        h: 40,
-        vx: 0,
-        vy: 0,
-        onGround: false,
-        facing: 1,
-        dead: false,
-        atDoor: false,
-        targetX: spawn.x,
-        targetY: spawn.y,
+        role, x: spawn.x, y: spawn.y, w: 26, h: 38,
+        vx: 0, vy: 0, onGround: false, facing: 1,
+        dead: false, atDoor: false,
+        targetX: spawn.x, targetY: spawn.y,
       };
     }
 
@@ -536,17 +672,13 @@
 
     window.addEventListener("keydown", (e) => {
       keys[e.code] = true;
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
-        if (mode) e.preventDefault();
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code) && mode) {
+        e.preventDefault();
       }
-      if (e.code === "KeyR" && mode) {
-        reiniciarNivel();
-      }
+      if (e.code === "KeyR" && mode) reiniciarNivel();
     });
 
-    window.addEventListener("keyup", (e) => {
-      keys[e.code] = false;
-    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
 
     document.querySelectorAll(".touch-btn").forEach((btn) => {
       const k = btn.dataset.key;
@@ -568,6 +700,7 @@
       gateProgress = {};
       peerPlates = [];
       levelFinished = false;
+      levelStartTime = performance.now();
       players.fire = createPlayer("fire", lvl.fireSpawn);
       players.water = createPlayer("water", lvl.waterSpawn);
       hideOverlay();
@@ -579,6 +712,14 @@
       document.getElementById("hudGems").textContent = `Gemas: ${collectedGems.size} / ${total}`;
     }
 
+    function updateTimerHud() {
+      if (!mode || levelFinished) return;
+      const secs = Math.floor((performance.now() - levelStartTime) / 1000);
+      const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+      const ss = String(secs % 60).padStart(2, "0");
+      document.getElementById("hudTimer").textContent = `${mm}:${ss}`;
+    }
+
     function showOverlay(title, desc, btnText, onClickFn) {
       document.getElementById("overlayTitle").textContent = title;
       document.getElementById("overlayDesc").textContent = desc;
@@ -588,9 +729,7 @@
       document.getElementById("stageOverlay").classList.remove("hidden");
     }
 
-    function hideOverlay() {
-      document.getElementById("stageOverlay").classList.add("hidden");
-    }
+    function hideOverlay() { document.getElementById("stageOverlay").classList.add("hidden"); }
 
     function enterGameUI(isOnline) {
       document.getElementById("lobbyView").classList.add("hidden");
@@ -656,9 +795,7 @@
         enterGameUI(true);
         document.getElementById("roomCodeText").textContent = roomCode;
         pingTimer = setInterval(() => {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: "ping" }));
-          }
+          if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
         }, 20000);
       };
 
@@ -683,13 +820,9 @@
         } else if (msg.type === "peer_state") {
           const p = players[msg.role];
           if (p) {
-            p.targetX = msg.x;
-            p.targetY = msg.y;
-            p.vx = msg.vx;
-            p.vy = msg.vy;
-            p.facing = msg.facing;
-            p.dead = msg.dead;
-            p.atDoor = msg.at_door;
+            p.targetX = msg.x; p.targetY = msg.y;
+            p.vx = msg.vx; p.vy = msg.vy;
+            p.facing = msg.facing; p.dead = msg.dead; p.atDoor = msg.at_door;
           }
         } else if (msg.type === "gem_collected") {
           collectedGems.add(msg.gem_id);
@@ -699,13 +832,13 @@
         } else if (msg.type === "peer_plates") {
           peerPlates = msg.plates || [];
         } else if (msg.type === "player_died") {
+          levelFinished = true;
           showOverlay(
             msg.role === "fire" ? "🔥 ¡Fuego cayó en una trampa!" : "💧 ¡Agua cayó en una trampa!",
-            "Inténtenlo de nuevo coordinando los saltos.",
+            "Inténtenlo de nuevo coordinando sus movimientos.",
             "Reintentar Nivel",
             () => reiniciarNivel()
           );
-          levelFinished = true;
         } else if (msg.type === "restart_level") {
           loadLevel(currentLevelIdx);
         } else if (msg.type === "load_level") {
@@ -726,7 +859,7 @@
       document.getElementById("hudMode").textContent = `Online · Tú eres ${myRole === "fire" ? "🔥 Fuego" : "💧 Agua"}`;
       document.getElementById("p1Status").textContent = hasFire ? "🔥 Fuego (conectado)" : "🔥 Fuego (esperando...)";
       document.getElementById("p2Status").textContent = hasWater ? "💧 Agua (conectado)" : "💧 Agua (esperando...)";
-      document.getElementById("controlsHint").textContent = "Online: Muévete con A/D o Flechas · Salta con W / ↑ / Espacio · R para reiniciar.";
+      document.getElementById("controlsHint").textContent = "Online: A/D o Flechas para moverte · W / ↑ / Espacio para saltar · R para reiniciar.";
     }
 
     function copiarEnlace() {
@@ -767,8 +900,8 @@
       levelFinished = true;
       const isLast = currentLevelIdx === LEVELS.length - 1;
       showOverlay(
-        isLast ? "🏆 ¡Completaron todos los niveles!" : "✨ ¡Nivel Superado!",
-        `Gemas recogidas: ${collectedGems.size} / ${LEVELS[currentLevelIdx].gems.length}`,
+        isLast ? "🎄🏆 ¡Completaron los 4 Niveles!" : "✨ ¡Nivel Superado!",
+        `Tiempo: ${document.getElementById("hudTimer").textContent} · Gemas: ${collectedGems.size} / ${LEVELS[currentLevelIdx].gems.length}`,
         isLast ? "Volver al Nivel 1" : "Siguiente Nivel",
         () => siguienteNivel()
       );
@@ -782,12 +915,9 @@
       const lvl = LEVELS[currentLevelIdx];
       const active = new Set(mode === "online" ? peerPlates : []);
       const localList = mode === "online" ? [players[myRole]] : [players.fire, players.water];
-
       for (const pl of lvl.plates) {
         for (const p of localList) {
-          if (rectsOverlap({ x: p.x, y: p.y, w: p.w, h: p.h + 2 }, pl)) {
-            active.add(pl.id);
-          }
+          if (rectsOverlap({ x: p.x, y: p.y, w: p.w, h: p.h + 2 }, pl)) active.add(pl.id);
         }
       }
       return active;
@@ -799,8 +929,8 @@
       const cur = gateProgress[gate.id] ?? 0;
       gateProgress[gate.id] = cur + (target - cur) * 0.16;
       return {
-        x: gate.x,
-        y: gate.y + gate.openOffsetY * gateProgress[gate.id],
+        x: gate.x + (gate.openOffsetX || 0) * gateProgress[gate.id],
+        y: gate.y + (gate.openOffsetY || 0) * gateProgress[gate.id],
         w: gate.w,
         h: gate.h,
       };
@@ -808,18 +938,8 @@
 
     function getInputFor(role) {
       if (mode === "local") {
-        if (role === "fire") {
-          return {
-            left: Boolean(keys["KeyA"]),
-            right: Boolean(keys["KeyD"]),
-            jump: Boolean(keys["KeyW"]),
-          };
-        }
-        return {
-          left: Boolean(keys["ArrowLeft"]),
-          right: Boolean(keys["ArrowRight"]),
-          jump: Boolean(keys["ArrowUp"]),
-        };
+        if (role === "fire") return { left: Boolean(keys["KeyA"]), right: Boolean(keys["KeyD"]), jump: Boolean(keys["KeyW"]) };
+        return { left: Boolean(keys["ArrowLeft"]), right: Boolean(keys["ArrowRight"]), jump: Boolean(keys["ArrowUp"]) };
       }
       return {
         left: Boolean(keys["KeyA"] || keys["ArrowLeft"] || touchState.left),
@@ -828,7 +948,7 @@
       };
     }
 
-    function updateLocalPlayer(p, solids, lvl) {
+    function updateLocalPlayer(p, solids, lvl, tickCount) {
       if (p.dead || levelFinished) return;
       const inp = getInputFor(p.role);
 
@@ -836,9 +956,14 @@
       else if (inp.right && !inp.left) { p.vx = MOVE_SPEED; p.facing = 1; }
       else { p.vx *= 0.72; if (Math.abs(p.vx) < 0.1) p.vx = 0; }
 
-      if (inp.jump && p.onGround) {
-        p.vy = JUMP_VEL;
-        p.onGround = false;
+      if (inp.jump && p.onGround) { p.vy = JUMP_VEL; p.onGround = false; }
+
+      // Corrientes de viento
+      for (const wd of (lvl.winds || [])) {
+        if (rectsOverlap(p, wd)) {
+          p.vx += wd.vx;
+          p.vy += wd.vy;
+        }
       }
 
       p.vy = Math.min(p.vy + GRAVITY, 13);
@@ -862,6 +987,7 @@
             p.y = s.y - p.h;
             p.vy = 0;
             p.onGround = true;
+            if (s.dx) p.x += s.dx;
           } else if (p.vy < 0) {
             p.y = s.y + s.h;
             p.vy = 0;
@@ -869,13 +995,10 @@
         }
       }
 
-      // Peligros (lava, agua, ácido)
+      // Peligros
       for (const hz of lvl.hazards) {
         if (rectsOverlap(p, hz)) {
-          const lethal =
-            hz.kind === "acid" ||
-            (hz.kind === "lava" && p.role === "water") ||
-            (hz.kind === "water" && p.role === "fire");
+          const lethal = hz.kind === "acid" || (hz.kind === "lava" && p.role === "water") || (hz.kind === "water" && p.role === "fire");
           if (lethal) {
             p.dead = true;
             if (mode === "online" && ws && ws.readyState === WebSocket.OPEN) {
@@ -884,7 +1007,7 @@
               levelFinished = true;
               showOverlay(
                 p.role === "fire" ? "🔥 ¡Fuego cayó en una trampa!" : "💧 ¡Agua cayó en una trampa!",
-                "Inténtenlo de nuevo coordinando los saltos.",
+                "Inténtenlo de nuevo coordinando sus movimientos.",
                 "Reintentar Nivel",
                 () => reiniciarNivel()
               );
@@ -894,11 +1017,10 @@
         }
       }
 
-      // Gemas
+      // Gemas (roja = fuego, azul = agua, verde/both = cualquiera)
       for (const g of lvl.gems) {
-        if (!collectedGems.has(g.id) && g.type === p.role) {
-          const gemBox = { x: g.x - 10, y: g.y - 10, w: 20, h: 20 };
-          if (rectsOverlap(p, gemBox)) {
+        if (!collectedGems.has(g.id) && (g.type === p.role || g.type === "both")) {
+          if (rectsOverlap(p, { x: g.x - 11, y: g.y - 11, w: 22, h: 22 })) {
             collectedGems.add(g.id);
             updateGemsHud();
             if (mode === "online" && ws && ws.readyState === WebSocket.OPEN) {
@@ -911,8 +1033,7 @@
       // Palancas
       if (localLeverCooldown > 0) localLeverCooldown--;
       for (const lv of lvl.levers) {
-        const box = { x: lv.x - 16, y: lv.y - 12, w: 32, h: 38 };
-        if (rectsOverlap(p, box) && localLeverCooldown === 0) {
+        if (rectsOverlap(p, { x: lv.x - 18, y: lv.y - 14, w: 36, h: 40 }) && localLeverCooldown === 0) {
           localLeverCooldown = 28;
           leverStates[lv.id] = !leverStates[lv.id];
           if (mode === "online" && ws && ws.readyState === WebSocket.OPEN) {
@@ -921,32 +1042,35 @@
         }
       }
 
-      // Puerta de salida
-      const door = lvl.doors[p.role];
-      p.atDoor = rectsOverlap(p, door);
+      p.atDoor = rectsOverlap(p, lvl.doors[p.role]);
     }
 
+    let animTick = 0;
     let netTick = 0;
     function step() {
       if (mode) {
+        animTick++;
+        updateTimerHud();
         const lvl = LEVELS[currentLevelIdx];
         const activePlates = getActivePlates();
         const gateSolids = lvl.gates.map(g => getGateRect(g, activePlates));
-        const allSolids = lvl.solids.concat(gateSolids);
+
+        const movingSolids = (lvl.movingPlatforms || []).map(mp => {
+          const prevX = mp.x;
+          mp.x = mp.baseX + Math.sin(animTick * mp.speed) * mp.ampX;
+          return { x: mp.x, y: mp.y, w: mp.w, h: mp.h, dx: mp.x - prevX, chainAnchorY: mp.chainAnchorY };
+        });
+
+        const allSolids = lvl.solids.concat(gateSolids).concat(movingSolids);
 
         if (mode === "local") {
-          updateLocalPlayer(players.fire, allSolids, lvl);
-          updateLocalPlayer(players.water, allSolids, lvl);
-          if (!levelFinished && players.fire.atDoor && players.water.atDoor) {
-            handleLevelWin();
-          }
+          updateLocalPlayer(players.fire, allSolids, lvl, animTick);
+          updateLocalPlayer(players.water, allSolids, lvl, animTick);
+          if (!levelFinished && players.fire.atDoor && players.water.atDoor) handleLevelWin();
         } else {
           const me = players[myRole];
-          const peerRole = myRole === "fire" ? "water" : "fire";
-          const peer = players[peerRole];
-
-          updateLocalPlayer(me, allSolids, lvl);
-          // Interpolación suave para el compañero remoto
+          const peer = players[myRole === "fire" ? "water" : "fire"];
+          updateLocalPlayer(me, allSolids, lvl, animTick);
           peer.x += (peer.targetX - peer.x) * 0.35;
           peer.y += (peer.targetY - peer.y) * 0.35;
 
@@ -957,65 +1081,144 @@
               .map(pl => pl.id);
             ws.send(JSON.stringify({
               type: "state",
-              x: Math.round(me.x * 10) / 10,
-              y: Math.round(me.y * 10) / 10,
-              vx: Math.round(me.vx * 10) / 10,
-              vy: Math.round(me.vy * 10) / 10,
-              facing: me.facing,
-              dead: me.dead,
-              at_door: me.atDoor,
+              x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10,
+              vx: Math.round(me.vx * 10) / 10, vy: Math.round(me.vy * 10) / 10,
+              facing: me.facing, dead: me.dead, at_door: me.atDoor,
             }));
             ws.send(JSON.stringify({ type: "plates", plates: myActivePlates }));
           }
         }
-        draw(lvl, activePlates, gateSolids);
+        draw(lvl, activePlates, gateSolids, movingSolids);
       }
       requestAnimationFrame(step);
     }
 
-    function draw(lvl, activePlates, gateSolids) {
-      const t = performance.now() * 0.004;
-      ctx.clearRect(0, 0, W, H);
-
-      // Fondo templo con bloques sutiles
-      ctx.fillStyle = "#141923";
+    function drawBackground(lvl, t) {
+      const isXmas = lvl.theme === "christmas";
+      ctx.fillStyle = isXmas ? "#0c1b2e" : "#24210f";
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.05)";
-      ctx.lineWidth = 1;
-      for (let gx = 0; gx < W; gx += 48) {
-        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+
+      // Ladrillos de templo o cielo invernal
+      ctx.strokeStyle = isXmas ? "rgba(186, 230, 253, 0.05)" : "rgba(0, 0, 0, 0.32)";
+      ctx.lineWidth = 1.5;
+      for (let gy = 0; gy < H; gy += 28) {
+        const offset = (Math.floor(gy / 28) % 2) * 28;
+        for (let gx = -28; gx < W; gx += 56) {
+          ctx.strokeRect(gx + offset, gy, 56, 28);
+        }
       }
-      for (let gy = 0; gy < H; gy += 48) {
-        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+
+      if (isXmas) {
+        // Árbol navideño decorativo en el fondo central
+        ctx.fillStyle = "rgba(21, 128, 61, 0.32)";
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(480, 210 + i * 55);
+          ctx.lineTo(410 - i * 24, 290 + i * 65);
+          ctx.lineTo(550 + i * 24, 290 + i * 65);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Luces navideñas parpadeantes arriba
+        const colors = ["#ef4444", "#22c55e", "#facc15", "#38bdf8"];
+        for (let lx = 36; lx < W - 20; lx += 44) {
+          const glow = 0.55 + 0.45 * Math.sin(t * 2.5 + lx);
+          ctx.fillStyle = colors[(lx / 44 | 0) % colors.length];
+          ctx.globalAlpha = glow;
+          ctx.beginPath();
+          ctx.arc(lx, 24, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Nieve cayendo
+        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+        for (const sf of snowflakes) {
+          sf.y = (sf.y + sf.s) % H;
+          sf.x = (sf.x + Math.sin(t + sf.y * 0.02) * 0.35 + W) % W;
+          ctx.beginPath();
+          ctx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function draw(lvl, activePlates, gateSolids, movingSolids) {
+      const t = performance.now() * 0.004;
+      const isXmas = lvl.theme === "christmas";
+      drawBackground(lvl, t);
+
+      // Corrientes de viento
+      for (const wd of (lvl.winds || [])) {
+        ctx.fillStyle = isXmas ? "rgba(186, 230, 253, 0.10)" : "rgba(255, 255, 255, 0.09)";
+        ctx.fillRect(wd.x, wd.y, wd.w, wd.h);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) {
+          const offset = ((t * 40 + i * 35) % (wd.vy < 0 ? wd.h : wd.w));
+          ctx.beginPath();
+          if (wd.vy < 0) {
+            const yy = wd.y + wd.h - offset;
+            ctx.moveTo(wd.x + 15 + i * 22, yy);
+            ctx.lineTo(wd.x + 15 + i * 22, yy - 18);
+          } else {
+            const xx = wd.x + wd.w - offset;
+            ctx.moveTo(xx, wd.y + 10 + i * 10);
+            ctx.lineTo(xx - 24, wd.y + 10 + i * 10);
+          }
+          ctx.stroke();
+        }
       }
 
       // Puertas de salida
       ["fire", "water"].forEach((r) => {
         const d = lvl.doors[r];
         const isFire = r === "fire";
-        ctx.fillStyle = isFire ? "rgba(255, 87, 34, 0.2)" : "rgba(56, 189, 248, 0.2)";
-        ctx.strokeStyle = isFire ? "#fb923c" : "#38bdf8";
+        ctx.fillStyle = isFire ? "rgba(249, 115, 22, 0.22)" : "rgba(56, 189, 248, 0.22)";
+        ctx.strokeStyle = isXmas ? "#facc15" : (isFire ? "#fb923c" : "#38bdf8");
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.roundRect(d.x, d.y, d.w, d.h, [18, 18, 2, 2]);
+        ctx.roundRect(d.x, d.y, d.w, d.h, [16, 16, 2, 2]);
         ctx.fill();
         ctx.stroke();
-
         ctx.fillStyle = "#fff";
         ctx.font = "16px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(isFire ? "🔥" : "💧", d.x + d.w / 2, d.y + 34);
       });
 
-      // Plataformas y muros
+      // Plataformas y muros (piedra con musgo o nieve navideña)
       for (const s of lvl.solids) {
-        ctx.fillStyle = "#263248";
+        ctx.fillStyle = isXmas ? "#334155" : "#6b653c";
         ctx.fillRect(s.x, s.y, s.w, s.h);
-        ctx.fillStyle = "#364663";
-        ctx.fillRect(s.x, s.y, s.w, 4);
+        ctx.strokeStyle = "#141208";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(s.x, s.y, s.w, s.h);
+
+        if (s.h <= 25 && s.y > 0 && s.y < 520) {
+          ctx.fillStyle = isXmas ? "#e2e8f0" : "#228b22";
+          ctx.fillRect(s.x, s.y, s.w, 4);
+        }
       }
 
-      // Puertas móviles (gates)
+      // Plataformas colgantes móviles con cadena
+      for (const mp of movingSolids) {
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(mp.x + mp.w / 2, mp.chainAnchorY);
+        ctx.lineTo(mp.x + mp.w / 2, mp.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = isXmas ? "#991b1b" : "#854d0e";
+        ctx.fillRect(mp.x, mp.y, mp.w, mp.h);
+        ctx.fillStyle = isXmas ? "#f8fafc" : "#228b22";
+        ctx.fillRect(mp.x, mp.y, mp.w, 3);
+      }
+
+      // Puertas móviles
       lvl.gates.forEach((g, i) => {
         const gr = gateSolids[i];
         ctx.fillStyle = g.color;
@@ -1045,23 +1248,23 @@
         ctx.stroke();
       }
 
-      // Peligros (lava, agua, ácido)
+      // Peligros
       for (const hz of lvl.hazards) {
-        const wave = Math.sin(t * 2) * 2;
-        ctx.fillStyle = hz.kind === "lava" ? "#ef4444" : hz.kind === "water" ? "#0ea5e9" : "#22c55e";
+        const wave = Math.sin(t * 2) * 1.5;
+        ctx.fillStyle = hz.kind === "lava" ? "#ef4444" : hz.kind === "water" ? "#0ea5e9" : "#16a34a";
         ctx.fillRect(hz.x, hz.y + wave * 0.4, hz.w, hz.h);
-        ctx.fillStyle = hz.kind === "lava" ? "#fdba74" : hz.kind === "water" ? "#bae6fd" : "#bbf7d0";
+        ctx.fillStyle = hz.kind === "lava" ? "#fdba74" : hz.kind === "water" ? "#bae6fd" : "#86efac";
         ctx.fillRect(hz.x, hz.y + wave * 0.4, hz.w, 3);
       }
 
-      // Gemas
+      // Gemas (roja, azul o verde especial)
       for (const g of lvl.gems) {
         if (collectedGems.has(g.id)) continue;
         const bob = Math.sin(t * 1.6 + g.x) * 3;
         ctx.save();
         ctx.translate(g.x, g.y + bob);
         ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = g.type === "fire" ? "#fb7185" : "#38bdf8";
+        ctx.fillStyle = g.type === "fire" ? "#ef4444" : g.type === "water" ? "#38bdf8" : "#22c55e";
         ctx.fillRect(-7, -7, 14, 14);
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 1.5;
@@ -1069,55 +1272,63 @@
         ctx.restore();
       }
 
-      // Jugadores
-      drawCharacter(players.fire, t);
-      drawCharacter(players.water, t);
+      drawCharacter(players.fire, t, isXmas);
+      drawCharacter(players.water, t, isXmas);
     }
 
-    function drawCharacter(p, t) {
+    function drawCharacter(p, t, isXmas) {
       if (p.dead) return;
       const isFire = p.role === "fire";
       const cx = p.x + p.w / 2;
       const cy = p.y + p.h / 2;
 
       ctx.save();
-      // Halo suave
       ctx.shadowColor = isFire ? "#ff5722" : "#38bdf8";
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 12;
 
-      // Cuerpo
       ctx.fillStyle = isFire ? "#f97316" : "#0ea5e9";
       ctx.beginPath();
       ctx.roundRect(p.x, p.y + 8, p.w, p.h - 8, 8);
       ctx.fill();
 
-      // Llama o gota animada arriba
-      ctx.fillStyle = isFire ? "#fde047" : "#bae6fd";
-      ctx.beginPath();
-      const sway = Math.sin(t * 3 + (isFire ? 0 : 2)) * 3;
-      ctx.moveTo(cx - 9, p.y + 10);
-      ctx.quadraticCurveTo(cx + sway, p.y - 8, cx + 9, p.y + 10);
-      ctx.fill();
+      if (isXmas) {
+        // Gorrito navideño en el Nivel 4
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.moveTo(p.x + 2, p.y + 10);
+        ctx.lineTo(cx, p.y - 8);
+        ctx.lineTo(p.x + p.w - 2, p.y + 10);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(p.x + 1, p.y + 7, p.w - 2, 4);
+        ctx.beginPath();
+        ctx.arc(cx, p.y - 8, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = isFire ? "#fde047" : "#bae6fd";
+        ctx.beginPath();
+        const sway = Math.sin(t * 3 + (isFire ? 0 : 2)) * 3;
+        ctx.moveTo(cx - 8, p.y + 10);
+        ctx.quadraticCurveTo(cx + sway, p.y - 8, cx + 8, p.y + 10);
+        ctx.fill();
+      }
 
       ctx.shadowBlur = 0;
-
-      // Ojos
       const eyeOffset = p.facing * 3;
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(cx - 5 + eyeOffset, cy + 2, 3.5, 0, Math.PI * 2);
-      ctx.arc(cx + 5 + eyeOffset, cy + 2, 3.5, 0, Math.PI * 2);
+      ctx.arc(cx - 5 + eyeOffset, cy + 2, 3.4, 0, Math.PI * 2);
+      ctx.arc(cx + 5 + eyeOffset, cy + 2, 3.4, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.arc(cx - 5 + eyeOffset + p.facing, cy + 2, 1.7, 0, Math.PI * 2);
-      ctx.arc(cx + 5 + eyeOffset + p.facing, cy + 2, 1.7, 0, Math.PI * 2);
+      ctx.arc(cx - 5 + eyeOffset + p.facing, cy + 2, 1.6, 0, Math.PI * 2);
+      ctx.arc(cx + 5 + eyeOffset + p.facing, cy + 2, 1.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // Auto-unirse si entra con ?sala=CODIGO
     const params = new URLSearchParams(location.search);
     const salaParam = params.get("sala");
     if (salaParam) {
