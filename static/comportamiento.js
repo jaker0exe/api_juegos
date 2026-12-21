@@ -1,5 +1,7 @@
-const canvas = document.getElementById("hangmanCanvas");
-const ctx = canvas.getContext("2d");
+const myCanvas = document.getElementById("myCanvas");
+const myCtx = myCanvas.getContext("2d");
+const rivalCanvas = document.getElementById("rivalCanvas");
+const rivalCtx = rivalCanvas.getContext("2d");
 
 const ALPHABET = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
 let ws = null;
@@ -7,64 +9,50 @@ let pingTimer = null;
 let roomCode = "";
 let currentState = null;
 
-function drawHangman(errors) {
+function formatTime(totalSeconds) {
+  const s = Math.max(0, Number(totalSeconds) || 0);
+  const mm = String(Math.floor(s / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
+}
+
+function updateTimerUI(elapsed, duration) {
+  const remaining = Math.max(0, duration - elapsed);
+  const timerBox = document.querySelector(".timer-box");
+  document.getElementById("timerText").textContent = formatTime(elapsed);
+  document.getElementById("remainingText").textContent = `/ ${formatTime(duration)}`;
+  timerBox.classList.toggle("urgent", remaining <= 15 && currentState?.status === "playing");
+}
+
+function drawHangman(ctx, canvas, errors) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = "#1b3168";
+  const isRival = canvas.id === "rivalCanvas";
+  const color = isRival ? "#ff2bd6" : "#00f5ff";
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Base de la horca (estilo rectángulo simple como la imagen)
-  ctx.strokeRect(42, 184, 78, 16);
-  // Poste vertical
+  ctx.strokeRect(36, 162, 68, 14);
   ctx.beginPath();
-  ctx.moveTo(81, 184);
-  ctx.lineTo(81, 24);
-  ctx.lineTo(156, 24);
-  ctx.lineTo(156, 48);
+  ctx.moveTo(70, 162);
+  ctx.lineTo(70, 20);
+  ctx.lineTo(142, 20);
+  ctx.lineTo(142, 42);
   ctx.stroke();
 
-  // 1: Cabeza
-  if (errors >= 1) {
-    ctx.beginPath();
-    ctx.arc(156, 66, 18, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  // 2: Cuerpo
-  if (errors >= 2) {
-    ctx.beginPath();
-    ctx.moveTo(156, 84);
-    ctx.lineTo(156, 134);
-    ctx.stroke();
-  }
-  // 3: Brazo izquierdo
-  if (errors >= 3) {
-    ctx.beginPath();
-    ctx.moveTo(156, 94);
-    ctx.lineTo(136, 120);
-    ctx.stroke();
-  }
-  // 4: Brazo derecho
-  if (errors >= 4) {
-    ctx.beginPath();
-    ctx.moveTo(156, 94);
-    ctx.lineTo(176, 120);
-    ctx.stroke();
-  }
-  // 5: Pierna izquierda
-  if (errors >= 5) {
-    ctx.beginPath();
-    ctx.moveTo(156, 134);
-    ctx.lineTo(138, 174);
-    ctx.stroke();
-  }
-  // 6: Pierna derecha
-  if (errors >= 6) {
-    ctx.beginPath();
-    ctx.moveTo(156, 134);
-    ctx.lineTo(174, 174);
-    ctx.stroke();
-  }
+  if (errors >= 1) { ctx.beginPath(); ctx.arc(142, 58, 16, 0, Math.PI * 2); ctx.stroke(); }
+  if (errors >= 2) { ctx.beginPath(); ctx.moveTo(142, 74); ctx.lineTo(142, 118); ctx.stroke(); }
+  if (errors >= 3) { ctx.beginPath(); ctx.moveTo(142, 84); ctx.lineTo(123, 106); ctx.stroke(); }
+  if (errors >= 4) { ctx.beginPath(); ctx.moveTo(142, 84); ctx.lineTo(161, 106); ctx.stroke(); }
+  if (errors >= 5) { ctx.beginPath(); ctx.moveTo(142, 118); ctx.lineTo(125, 154); ctx.stroke(); }
+  if (errors >= 6) { ctx.beginPath(); ctx.moveTo(142, 118); ctx.lineTo(159, 154); ctx.stroke(); }
+
+  ctx.restore();
 }
 
 async function crearSala() {
@@ -114,6 +102,10 @@ function conectarSala(code) {
       document.getElementById("setterMsg").textContent = msg.message;
       return;
     }
+    if (msg.type === "tick") {
+      updateTimerUI(msg.elapsed_seconds, msg.remaining_seconds + msg.elapsed_seconds);
+      return;
+    }
     if (msg.type === "state") {
       currentState = msg;
       renderState(msg);
@@ -121,22 +113,13 @@ function conectarSala(code) {
   };
 
   ws.onclose = () => {
-    if (pingTimer) {
-      clearInterval(pingTimer);
-      pingTimer = null;
-    }
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
   };
 }
 
 function salirSala() {
-  if (ws) {
-    ws.close();
-    ws = null;
-  }
-  if (pingTimer) {
-    clearInterval(pingTimer);
-    pingTimer = null;
-  }
+  if (ws) { ws.close(); ws = null; }
+  if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
   document.getElementById("gameView").classList.add("hidden");
   document.getElementById("lobbyView").classList.remove("hidden");
 }
@@ -167,14 +150,14 @@ function enviarLetra(letter) {
   }
 }
 
-function nuevaRonda(swap) {
+function nuevaRonda() {
   if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ type: "new_round", swap }));
+    ws.send(JSON.stringify({ type: "new_round" }));
   }
 }
 
-function renderWordSlots(wordDisplay) {
-  const wrap = document.getElementById("wordDisplay");
+function renderWordSlots(containerId, wordDisplay) {
+  const wrap = document.getElementById(containerId);
   wrap.innerHTML = "";
   wordDisplay.forEach((ch) => {
     const div = document.createElement("div");
@@ -188,11 +171,29 @@ function renderWordSlots(wordDisplay) {
   });
 }
 
+function renderLastGuess(elId, lastGuess) {
+  const el = document.getElementById(elId);
+  el.classList.remove("ok", "bad");
+  if (!lastGuess) {
+    el.textContent = "";
+    return;
+  }
+  if (lastGuess.correct) {
+    el.textContent = `✔ Acertó la letra "${lastGuess.letter}"`;
+    el.classList.add("ok");
+  } else {
+    el.textContent = `✘ Falló con la letra "${lastGuess.letter}"`;
+    el.classList.add("bad");
+  }
+}
+
 function renderKeyboard(state) {
   const kb = document.getElementById("keyboardPanel");
   kb.innerHTML = "";
-  const guessedSet = new Set(state.guessed_letters);
-  const wrongSet = new Set(state.wrong_letters);
+  const target = state.target_board;
+  const guessedSet = new Set(target.guessed_letters);
+  const wrongSet = new Set(target.wrong_letters);
+  const canGuess = state.status === "playing" && !target.finished;
 
   ALPHABET.forEach((letter) => {
     const btn = document.createElement("button");
@@ -205,7 +206,7 @@ function renderKeyboard(state) {
     } else if (wrongSet.has(letter)) {
       btn.classList.add("wrong");
       btn.disabled = true;
-    } else if (state.status !== "playing" || state.role !== "guesser") {
+    } else if (!canGuess) {
       btn.disabled = true;
     }
 
@@ -217,79 +218,114 @@ function renderKeyboard(state) {
 function renderState(state) {
   document.getElementById("scoreP1").textContent = state.scores.p1 ?? 0;
   document.getElementById("scoreP2").textContent = state.scores.p2 ?? 0;
-
-  drawHangman(state.errors);
-  renderWordSlots(state.word_display);
+  updateTimerUI(state.elapsed_seconds, state.round_duration);
 
   const banner = document.getElementById("statusBanner");
-  const hintEl = document.getElementById("hintDisplay");
   const setterPanel = document.getElementById("setterPanel");
-  const waitingPanel = document.getElementById("waitingPanel");
-  const waitingText = document.getElementById("waitingText");
+  const duelBoards = document.getElementById("duelBoards");
   const keyboardPanel = document.getElementById("keyboardPanel");
   const resultPanel = document.getElementById("resultPanel");
 
   setterPanel.classList.add("hidden");
-  waitingPanel.classList.add("hidden");
+  duelBoards.classList.add("hidden");
   keyboardPanel.classList.add("hidden");
   resultPanel.classList.add("hidden");
 
-  if (state.hint && state.status !== "waiting_word") {
-    hintEl.textContent = `Pista: ${state.hint}`;
-    hintEl.classList.remove("hidden");
-  } else {
-    hintEl.classList.add("hidden");
-  }
-
+  const mine = state.my_authored_board;
+  const target = state.target_board;
+  const rivalBoard = state.opponent_authored_board;
   const twoPlayers = state.players.length >= 2;
 
-  if (state.status === "waiting_word") {
-    if (state.role === "setter") {
-      banner.textContent = twoPlayers
-        ? "Tu turno: escribe una palabra para tu compañero"
-        : "Esperando al jugador 2... (ya puedes escribir la palabra)";
-      setterPanel.classList.remove("hidden");
+  if (state.status === "setting_words") {
+    banner.textContent = twoPlayers
+      ? "Fase de palabras: ambos deben poner una palabra para iniciar"
+      : "Esperando al jugador 2... (ya puedes escribir tu palabra)";
+    setterPanel.classList.remove("hidden");
+    const statusEl = document.getElementById("setterStatus");
+    if (mine.has_word && rivalBoard.has_word) {
+      statusEl.textContent = "¡Ambos listos! Iniciando...";
+    } else if (mine.has_word) {
+      statusEl.textContent = "✔ Tu palabra está guardada. Esperando a que tu rival escriba la suya...";
+    } else if (rivalBoard.has_word) {
+      statusEl.textContent = "Tu rival ya puso su palabra. ¡Ahora escribe la tuya!";
     } else {
-      banner.textContent = "Turno de tu compañero";
-      waitingText.textContent = "Tu compañero está escribiendo la palabra secreta...";
-      waitingPanel.classList.remove("hidden");
+      statusEl.textContent = "";
     }
-  } else if (state.status === "playing") {
-    if (state.role === "guesser") {
-      banner.textContent = `¡Adivina la palabra! Te quedan ${state.max_errors - state.errors} intentos`;
-      keyboardPanel.classList.remove("hidden");
-      renderKeyboard(state);
-    } else {
-      banner.textContent = `Tu compañero está adivinando (${state.errors}/${state.max_errors} errores)`;
-      waitingText.textContent = `Palabra secreta: ${state.secret_word}`;
-      waitingPanel.classList.remove("hidden");
-    }
-  } else if (state.status === "won" || state.status === "lost") {
-    const title = document.getElementById("resultTitle");
-    const wordInfo = document.getElementById("resultWord");
+    return;
+  }
 
-    if (state.status === "won") {
-      banner.textContent = "¡Palabra adivinada!";
-      title.textContent = state.role === "guesser" ? "🎉 ¡Ganaste!" : "Tu compañero adivinó la palabra";
-    } else {
-      banner.textContent = "¡Ahorcado!";
-      title.textContent = state.role === "setter" ? "🎉 ¡Ganaste la ronda!" : "😵 Se acabaron los intentos";
-    }
-    wordInfo.textContent = `La palabra era: ${state.secret_word}`;
+  duelBoards.classList.remove("hidden");
+
+  drawHangman(myCtx, myCanvas, target.errors);
+  drawHangman(rivalCtx, rivalCanvas, rivalBoard.errors);
+
+  renderWordSlots("myWordDisplay", target.word_display);
+  renderWordSlots("rivalWordDisplay", rivalBoard.word_display);
+
+  const myHint = document.getElementById("myHintDisplay");
+  if (target.hint) {
+    myHint.textContent = `Pista: ${target.hint}`;
+    myHint.classList.remove("hidden");
+  } else {
+    myHint.classList.add("hidden");
+  }
+
+  document.getElementById("rivalSecretLabel").textContent =
+    state.status === "finished" ? `Tu palabra era: ${mine.secret_word}` : `Tu palabra: ${mine.secret_word}`;
+
+  renderLastGuess("myLastGuess", target.last_guess);
+  renderLastGuess("rivalLastGuess", rivalBoard.last_guess);
+
+  const myBadge = document.getElementById("myBoardBadge");
+  myBadge.className = "badge";
+  if (target.finished) {
+    myBadge.textContent = target.won ? "✔ Adivinaste" : "✘ Ahorcado";
+    myBadge.classList.add(target.won ? "ok" : "bad");
+  } else {
+    myBadge.textContent = `${target.errors}/${target.max_errors} fallos`;
+  }
+
+  const rivalBadge = document.getElementById("rivalBoardBadge");
+  rivalBadge.className = "badge";
+  if (rivalBoard.finished) {
+    rivalBadge.textContent = rivalBoard.won ? "✔ Acertó" : "✘ Se ahorcó";
+    rivalBadge.classList.add(rivalBoard.won ? "ok" : "bad");
+  } else {
+    rivalBadge.textContent = `${rivalBoard.errors}/${rivalBoard.max_errors} fallos`;
+  }
+
+  if (state.status === "playing") {
+    banner.textContent = target.finished
+      ? "¡Terminaste tu palabra! Esperando a que termine tu rival..."
+      : "¡Duelo en curso! Adivina la palabra de tu rival";
+    keyboardPanel.classList.remove("hidden");
+    renderKeyboard(state);
+  } else if (state.status === "finished") {
+    banner.textContent = "¡Ronda terminada!";
     resultPanel.classList.remove("hidden");
+    const title = document.getElementById("resultTitle");
+    const summary = document.getElementById("resultSummary");
+
+    if (target.won && !rivalBoard.won) title.textContent = "🏆 ¡Ganaste el duelo!";
+    else if (!target.won && rivalBoard.won) title.textContent = "😵 Ganó tu rival";
+    else title.textContent = "🤝 ¡Empate!";
+
+    summary.textContent =
+      `Tiempo: ${formatTime(state.elapsed_seconds)} · ` +
+      `Tú: ${target.won ? "Adivinaste" : "No lograste"} (${target.secret_word}) · ` +
+      `Rival: ${rivalBoard.won ? "Adivinó" : "No logró"} (${mine.secret_word})`;
   }
 }
 
-// Soporte para teclado físico al adivinar
 window.addEventListener("keydown", (e) => {
-  if (!currentState || currentState.status !== "playing" || currentState.role !== "guesser") return;
+  if (!currentState || currentState.status !== "playing") return;
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
   const key = e.key.toUpperCase();
   if (ALPHABET.includes(key)) {
     enviarLetra(key);
   }
 });
 
-// Entrar directo si el enlace trae ?sala=CODIGO
 const params = new URLSearchParams(location.search);
 const salaParam = params.get("sala");
 if (salaParam) {

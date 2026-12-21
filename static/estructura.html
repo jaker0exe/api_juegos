@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>El Ahorcado Online</title>
+  <title>El Ahorcado Online — Duelo Simultáneo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet" />
@@ -11,21 +11,19 @@
 </head>
 <body>
   <main class="notebook">
-    <!-- Encabezado tipo cuaderno -->
     <header class="header">
       <div class="doodle-letters" aria-hidden="true">
         <span>A</span><span>B</span><span>C</span><span>E</span><span>M</span>
       </div>
       <h1>EL AHORCADO</h1>
-      <p class="subtitle">i n t e r a c t i v o</p>
+      <p class="subtitle">d u e l o &nbsp; e n &nbsp; v i v o</p>
     </header>
 
     <!-- LOBBY -->
     <section id="lobbyView" class="panel lobby-panel">
       <p class="intro-text">
-        Juego en línea para 2 personas: uno escribe la palabra secreta y el otro intenta adivinarla antes de completar el dibujo.
+        Duelo simultáneo para 2 personas: ambos escriben una palabra para el rival, compiten contra el cronómetro y ven en vivo si el otro acierta o falla.
       </p>
-
       <div class="lobby-actions">
         <button class="btn primary" onclick="crearSala()">Crear Sala Nueva</button>
         <div class="join-group">
@@ -33,7 +31,6 @@
           <button class="btn" onclick="unirseSala()">Unirse</button>
         </div>
       </div>
-
       <p id="lobbyMsg" class="msg-error"></p>
     </section>
 
@@ -43,6 +40,9 @@
         <div class="room-box">
           Sala: <strong id="roomCodeText">-----</strong>
           <button id="copyBtn" class="btn-small" onclick="copiarEnlace()">Copiar enlace</button>
+        </div>
+        <div class="timer-box">
+          ⏱ <strong id="timerText">00:00</strong> <span id="remainingText">/ 01:30</span>
         </div>
         <div class="score-box">
           <span>J1: <strong id="scoreP1">0</strong></span>
@@ -54,43 +54,52 @@
 
       <div id="statusBanner" class="status-banner">Esperando al segundo jugador...</div>
 
-      <!-- Canvas de la horca y el muñeco -->
-      <div class="canvas-wrap">
-        <canvas id="hangmanCanvas" width="240" height="220"></canvas>
-      </div>
-
-      <!-- Palabra en guiones -->
-      <div id="wordDisplay" class="word-display"></div>
-
-      <!-- Pista -->
-      <p id="hintDisplay" class="hint-display hidden"></p>
-
-      <!-- Panel para el jugador que pone la palabra -->
+      <!-- Fase 1: ambos ponen palabra -->
       <div id="setterPanel" class="panel setter-panel hidden">
-        <h2>Escribe la palabra secreta</h2>
+        <h2>Pon tu palabra secreta para tu rival</h2>
         <div class="setter-form">
-          <input type="text" id="secretWordInput" maxlength="20" placeholder="Ej: PROGRAMACION" autocomplete="off" />
-          <input type="text" id="hintInput" maxlength="80" placeholder="Pista opcional (ej: tecnología)" autocomplete="off" />
-          <button class="btn primary" onclick="enviarPalabra()">Enviar Palabra</button>
+          <input type="text" id="secretWordInput" maxlength="20" placeholder="Ej: COMPUTADORA" autocomplete="off" />
+          <input type="text" id="hintInput" maxlength="80" placeholder="Pista opcional (ej: máquina)" autocomplete="off" />
+          <button class="btn primary" onclick="enviarPalabra()">Guardar Palabra</button>
         </div>
+        <p id="setterStatus" class="msg-info"></p>
         <p id="setterMsg" class="msg-error"></p>
       </div>
 
-      <!-- Panel de espera -->
-      <div id="waitingPanel" class="panel waiting-panel hidden">
-        <p id="waitingText">Tu compañero está eligiendo una palabra...</p>
+      <!-- Fase 2: duelo en tiempo real (2 tableros) -->
+      <div id="duelBoards" class="duel-grid hidden">
+        <article class="panel board-card">
+          <div class="board-header">
+            <h3>Tu intento (palabra del rival)</h3>
+            <span id="myBoardBadge" class="badge">Jugando</span>
+          </div>
+          <canvas id="myCanvas" width="220" height="190"></canvas>
+          <div id="myWordDisplay" class="word-display compact"></div>
+          <p id="myHintDisplay" class="hint-display hidden"></p>
+          <p id="myLastGuess" class="last-guess"></p>
+        </article>
+
+        <article class="panel board-card rival-card">
+          <div class="board-header">
+            <h3>Rival (tu palabra)</h3>
+            <span id="rivalBoardBadge" class="badge">En vivo</span>
+          </div>
+          <canvas id="rivalCanvas" width="220" height="190"></canvas>
+          <div id="rivalWordDisplay" class="word-display compact"></div>
+          <p id="rivalSecretLabel" class="hint-display"></p>
+          <p id="rivalLastGuess" class="last-guess"></p>
+        </article>
       </div>
 
-      <!-- Teclado para el jugador que adivina -->
+      <!-- Teclado para adivinar la palabra del rival -->
       <div id="keyboardPanel" class="keyboard hidden"></div>
 
-      <!-- Controles de fin de ronda -->
+      <!-- Fin de ronda -->
       <div id="resultPanel" class="panel result-panel hidden">
         <h2 id="resultTitle"></h2>
-        <p id="resultWord"></p>
+        <p id="resultSummary"></p>
         <div class="result-actions">
-          <button class="btn primary" onclick="nuevaRonda(true)">Revancha (Cambiar turnos)</button>
-          <button class="btn" onclick="nuevaRonda(false)">Repetir mismos turnos</button>
+          <button class="btn primary" onclick="nuevaRonda()">Nueva Ronda (Ambos ponen palabra)</button>
         </div>
       </div>
     </section>

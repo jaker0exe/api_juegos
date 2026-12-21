@@ -1,6 +1,8 @@
+import asyncio
 import json
 import random
 import re
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Set
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -12,27 +14,53 @@ STATIC_DIR = BASE_DIR / "static"
 STATIC_DIR.mkdir(exist_ok=True)
 
 app = FastAPI(
-    title="El Ahorcado Online",
-    description="Juego multijugador de El Ahorcado en tiempo real con FastAPI y WebSockets.",
-    version="1.0.0",
+    title="El Ahorcado Online - Duelo Simultáneo",
+    description="Duelo simultáneo de El Ahorcado en tiempo real con FastAPI y WebSockets.",
+    version="2.0.0",
 )
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 MAX_ERRORS = 6
+ROUND_SECONDS = 90
+
+
+class PlayerBoard:
+    """Representa la palabra que 'owner' puso para que la adivine el otro jugador."""
+    def __init__(self, owner: str):
+        self.owner = owner
+        self.secret_word: str = ""
+        self.hint: str = ""
+        self.guessed_letters: Set[str] = set()
+        self.wrong_letters: List[str] = []
+        self.last_guess: Optional[dict] = None  # {"letter": "A", "correct": True}
+        self.finished: bool = False
+        self.won: bool = False
+
+    def masked_word(self, reveal_all: bool = False) -> List[Optional[str]]:
+        result = []
+        for ch in self.secret_word:
+            if ch == " " or ch in self.guessed_letters or reveal_all:
+                result.append(ch)
+            else:
+                result.append(None)
+        return result
 
 
 class GameRoom:
     def __init__(self, code: str):
         self.code = code
         self.connections: Dict[str, WebSocket] = {}  # {"p1": ws, "p2": ws}
-        self.setter: str = "p1"  # Quién pone la palabra en esta ronda
-        self.secret_word: str = ""
-        self.hint: str = ""
-        self.guessed_letters: Set[str] = set()
-        self.wrong_letters: List[str] = []
-        self.status: str = "waiting_word"  # waiting_word | playing | won | lost
+        self.boards: Dict[str, PlayerBoard] = {
+            "p1": PlayerBoard("p1"),
+            "p2": PlayerBoard("p2"),
+        }
+        self.status: str = "setting_words"  # setting_words | playing | finished
         self.scores: Dict[str, int] = {"p1": 0, "p2": 0}
+        self.started_at: Optional[float] = None
+        self.elapsed_seconds: int = 0
+        self.round_duration: int = ROUND_SECONDS
+        self.timer_task: Optional[asyncio.Task] = None
 
     def available_player_id(self) -> Optional[str]:
         if "p1" not in self.connections:
@@ -41,34 +69,47 @@ class GameRoom:
             return "p2"
         return None
 
-    def masked_word(self) -> List[Optional[str]]:
-        result = []
-        for ch in self.secret_word:
-            if ch == " " or ch in self.guessed_letters or self.status in ("won", "lost"):
-                result.append(ch)
-            else:
-                result.append(None)
-        return result
+    def current_elapsed(self) -> int:
+        if self.status == "playing" and self.started_at is not None:
+            return min(self.round_duration, int(time.monotonic() - self.started_at))
+        return self.elapsed_seconds
+
+    def _serialize_board(self, owner: str, viewer: str, reveal_secret: bool) -> dict:
+        b = self.boards[owner]
+        has_word = bool(b.secret_word)
+        return {
+            "owner": owner,
+            "has_word": has_word,
+            "word_display": b.masked_word(reveal_all=reveal_secret) if has_word else [],
+            "word_length": len(b.secret_word),
+            "secret_word": b.secret_word if (owner == viewer or reveal_secret) else "",
+            "hint": b.hint,
+            "guessed_letters": sorted(list(b.guessed_letters)),
+            "wrong_letters": b.wrong_letters,
+            "errors": len(b.wrong_letters),
+            "max_errors": MAX_ERRORS,
+            "last_guess": b.last_guess,
+            "finished": b.finished,
+            "won": b.won,
+        }
 
     def build_state_for(self, player_id: str) -> dict:
-        is_setter = player_id == self.setter
+        opponent = "p2" if player_id == "p1" else "p1"
+        reveal_all = self.status == "finished"
         return {
             "type": "state",
             "room_code": self.code,
             "player_id": player_id,
+            "opponent_id": opponent,
             "players": list(self.connections.keys()),
-            "setter": self.setter,
-            "role": "setter" if is_setter else "guesser",
             "status": self.status,
-            "word_display": self.masked_word(),
-            "word_length": len(self.secret_word),
-            "secret_word": self.secret_word if (is_setter or self.status in ("won", "lost")) else "",
-            "hint": self.hint,
-            "guessed_letters": sorted(list(self.guessed_letters)),
-            "wrong_letters": self.wrong_letters,
-            "errors": len(self.wrong_letters),
-            "max_errors": MAX_ERRORS,
+            "elapsed_seconds": self.current_elapsed(),
+            "round_duration": self.round_duration,
             "scores": self.scores,
+            "my_authored_board": self._serialize_board(player_id, player_id, reveal_secret=True),
+            "target_board": self._serialize_board(opponent, player_id, reveal_secret=reveal_all),
+            "opponent_authored_board": self._serialize_board(opponent, player_id, reveal_secret=reveal_all),
+            "my_guess_board": self._serialize_board(opponent, player_id, reveal_secret=reveal_all),
         }
 
     async def broadcast_state(self):
@@ -78,14 +119,78 @@ class GameRoom:
             except Exception:
                 pass
 
-    def reset_round(self, swap_roles: bool = False):
-        if swap_roles:
-            self.setter = "p2" if self.setter == "p1" else "p1"
-        self.secret_word = ""
-        self.hint = ""
-        self.guessed_letters.clear()
-        self.wrong_letters.clear()
-        self.status = "waiting_word"
+    async def broadcast_tick(self):
+        elapsed = self.current_elapsed()
+        remaining = max(0, self.round_duration - elapsed)
+        payload = json.dumps({
+            "type": "tick",
+            "elapsed_seconds": elapsed,
+            "remaining_seconds": remaining,
+        })
+        for ws in list(self.connections.values()):
+            try:
+                await ws.send_text(payload)
+            except Exception:
+                pass
+
+    def start_timer(self):
+        self.stop_timer()
+        self.started_at = time.monotonic()
+        self.elapsed_seconds = 0
+        self.timer_task = asyncio.create_task(self._run_timer())
+
+    def stop_timer(self):
+        if self.timer_task and not self.timer_task.done():
+            self.timer_task.cancel()
+        self.timer_task = None
+
+    async def _run_timer(self):
+        try:
+            while self.status == "playing":
+                await asyncio.sleep(1)
+                if self.status != "playing":
+                    break
+                elapsed = self.current_elapsed()
+                self.elapsed_seconds = elapsed
+                await self.broadcast_tick()
+                if elapsed >= self.round_duration:
+                    self._finish_by_timeout()
+                    await self.broadcast_state()
+                    break
+        except asyncio.CancelledError:
+            pass
+
+    def _finish_by_timeout(self):
+        self.status = "finished"
+        self.elapsed_seconds = self.round_duration
+        for pid in ("p1", "p2"):
+            b = self.boards[pid]
+            if not b.finished:
+                b.finished = True
+                b.won = False
+
+    def _check_round_finished(self):
+        p1_b = self.boards["p1"]
+        p2_b = self.boards["p2"]
+        if p1_b.finished and p2_b.finished and self.status == "playing":
+            self.status = "finished"
+            self.elapsed_seconds = self.current_elapsed()
+            self.stop_timer()
+            # Puntaje: +1 por cada palabra que lograste adivinar del rival
+            if p2_b.won:
+                self.scores["p1"] += 1
+            if p1_b.won:
+                self.scores["p2"] += 1
+
+    def reset_round(self):
+        self.stop_timer()
+        self.boards = {
+            "p1": PlayerBoard("p1"),
+            "p2": PlayerBoard("p2"),
+        }
+        self.status = "setting_words"
+        self.started_at = None
+        self.elapsed_seconds = 0
 
 
 rooms: Dict[str, GameRoom] = {}
@@ -162,7 +267,7 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
                 await websocket.send_text(json.dumps({"type": "pong"}))
 
             elif msg_type == "set_word":
-                if pid != room.setter:
+                if room.status != "setting_words":
                     continue
                 word = _normalize_text(str(data.get("word", "")))
                 hint = str(data.get("hint", "")).strip()[:80]
@@ -172,42 +277,59 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
                         "message": "La palabra debe tener entre 2 y 20 letras."
                     }))
                     continue
-                room.secret_word = word
-                room.hint = hint
-                room.guessed_letters.clear()
-                room.wrong_letters.clear()
-                room.status = "playing"
+
+                board = room.boards[pid]
+                board.secret_word = word
+                board.hint = hint
+                board.guessed_letters.clear()
+                board.wrong_letters.clear()
+                board.last_guess = None
+                board.finished = False
+                board.won = False
+
+                # Cuando ambos enviaron su palabra, arranca el duelo simultáneo + cronómetro
+                if room.boards["p1"].secret_word and room.boards["p2"].secret_word:
+                    room.status = "playing"
+                    room.start_timer()
+
                 await room.broadcast_state()
 
             elif msg_type == "guess":
-                if pid == room.setter or room.status != "playing":
+                if room.status != "playing":
                     continue
                 letter = _normalize_text(str(data.get("letter", "")))
                 if len(letter) != 1 or letter == " ":
                     continue
-                if letter in room.guessed_letters or letter in room.wrong_letters:
+
+                opponent = "p2" if pid == "p1" else "p1"
+                target = room.boards[opponent]
+                if target.finished or not target.secret_word:
+                    continue
+                if letter in target.guessed_letters or letter in target.wrong_letters:
                     continue
 
-                if letter in room.secret_word:
-                    room.guessed_letters.add(letter)
+                if letter in target.secret_word:
+                    target.guessed_letters.add(letter)
+                    target.last_guess = {"letter": letter, "correct": True}
                     all_found = all(
-                        ch == " " or ch in room.guessed_letters
-                        for ch in room.secret_word
+                        ch == " " or ch in target.guessed_letters
+                        for ch in target.secret_word
                     )
                     if all_found:
-                        room.status = "won"
-                        room.scores[pid] = room.scores.get(pid, 0) + 1
+                        target.finished = True
+                        target.won = True
                 else:
-                    room.wrong_letters.append(letter)
-                    if len(room.wrong_letters) >= MAX_ERRORS:
-                        room.status = "lost"
-                        room.scores[room.setter] = room.scores.get(room.setter, 0) + 1
+                    target.wrong_letters.append(letter)
+                    target.last_guess = {"letter": letter, "correct": False}
+                    if len(target.wrong_letters) >= MAX_ERRORS:
+                        target.finished = True
+                        target.won = False
 
+                room._check_round_finished()
                 await room.broadcast_state()
 
             elif msg_type == "new_round":
-                swap = bool(data.get("swap", True))
-                room.reset_round(swap_roles=swap)
+                room.reset_round()
                 await room.broadcast_state()
 
     except WebSocketDisconnect:
@@ -216,6 +338,7 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
         if room.connections.get(pid) is websocket:
             del room.connections[pid]
         if not room.connections:
+            room.stop_timer()
             rooms.pop(code, None)
         else:
             await room.broadcast_state()
