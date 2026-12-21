@@ -259,8 +259,16 @@ function renderState(state) {
   drawHangman(myCtx, myCanvas, target.errors);
   drawHangman(rivalCtx, rivalCanvas, rivalBoard.errors);
 
+  const rivalGuessedSet = new Set(rivalBoard.guessed_letters || []);
+  const rivalProgressDisplay = (rivalBoard.secret_word || "").split("").map((ch) => {
+    if (ch === " ") return " ";
+    if (rivalGuessedSet.has(ch)) return ch;
+    if (state.status === "finished") return ch; // Revela al final si no la completó
+    return null;
+  });
+
   renderWordSlots("myWordDisplay", target.word_display);
-  renderWordSlots("rivalWordDisplay", rivalBoard.word_display);
+  renderWordSlots("rivalWordDisplay", rivalProgressDisplay);
 
   const myHint = document.getElementById("myHintDisplay");
   if (target.hint) {
@@ -271,7 +279,9 @@ function renderState(state) {
   }
 
   document.getElementById("rivalSecretLabel").textContent =
-    state.status === "finished" ? `Tu palabra era: ${mine.secret_word}` : `Tu palabra: ${mine.secret_word}`;
+    state.status === "finished"
+      ? `Tu palabra era: ${mine.secret_word}`
+      : `Tu palabra (${mine.word_length} letras) · Aciertos del rival: ${rivalGuessedSet.size}`;
 
   renderLastGuess("myLastGuess", target.last_guess);
   renderLastGuess("rivalLastGuess", rivalBoard.last_guess);

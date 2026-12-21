@@ -8,12 +8,13 @@
   --yellow: #ffe600;
   --text: #e8f7ff;
   --muted: #8aa2c8;
+  --font-tnr: "Times New Roman", Times, Georgia, serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  font-family: "Patrick Hand", "Architects Daughter", cursive, sans-serif;
+  font-family: var(--font-tnr);
   color: var(--text);
   min-height: 100vh;
   background-color: var(--bg);
@@ -36,7 +37,7 @@ body {
   height: 26px;
   pointer-events: none;
   opacity: 0.45;
-  font-family: "Architects Daughter", cursive;
+  font-family: var(--font-tnr);
   font-size: 1.45rem;
   color: var(--magenta);
   text-shadow: 0 0 10px var(--magenta);
@@ -49,7 +50,7 @@ body {
 .doodle-letters span:nth-child(5) { left: 93%; top: 2px; transform: rotate(8deg); color: var(--cyan); text-shadow: 0 0 10px var(--cyan); }
 
 .header h1 {
-  font-family: "Architects Daughter", cursive;
+  font-family: var(--font-tnr);
   font-size: clamp(2.1rem, 5vw, 3rem);
   letter-spacing: 4px;
   color: var(--cyan);
@@ -58,6 +59,7 @@ body {
 }
 
 .subtitle {
+  font-family: var(--font-tnr);
   font-size: 1.25rem;
   letter-spacing: 4px;
   color: var(--magenta);
@@ -89,7 +91,7 @@ body {
 .join-group { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 
 input[type="text"] {
-  font-family: "Patrick Hand", cursive;
+  font-family: var(--font-tnr);
   font-size: 1.1rem;
   color: var(--text);
   background: #0b0d22;
@@ -107,7 +109,7 @@ input[type="text"]:focus {
 #joinCode { width: 140px; text-transform: uppercase; letter-spacing: 2px; text-align: center; }
 
 .btn {
-  font-family: "Architects Daughter", cursive;
+  font-family: var(--font-tnr);
   font-size: 1.05rem;
   color: var(--cyan);
   background: transparent;
@@ -138,7 +140,7 @@ input[type="text"]:focus {
 }
 
 .btn-small {
-  font-family: "Patrick Hand", cursive;
+  font-family: var(--font-tnr);
   font-size: 0.92rem;
   color: var(--cyan);
   background: #0b0d22;
@@ -221,8 +223,11 @@ input[type="text"]:focus {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  font-family: "Architects Daughter", cursive;
-  font-size: 1.5rem;
+  font-family: var(--font-tnr);
+  font-size: 1.55rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-variant-numeric: lining-nums;
   color: var(--text);
   text-shadow: 0 0 8px rgba(0, 245, 255, 0.65);
   padding-bottom: 2px;
@@ -237,8 +242,11 @@ input[type="text"]:focus {
 
 .keyboard { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 14px auto 8px; max-width: 640px; }
 .key-btn {
-  font-family: "Architects Daughter", cursive;
-  font-size: 1.1rem;
+  font-family: var(--font-tnr);
+  font-size: 1.15rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-variant-numeric: lining-nums;
   width: 40px;
   height: 40px;
   border: 2px solid var(--cyan);
