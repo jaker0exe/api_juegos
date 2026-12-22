@@ -1,135 +1,469 @@
-const ALPHABET = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
 let ws = null;
 let pingTimer = null;
 let roomCode = "";
 let currentState = null;
 
-function formatTime(totalSeconds) {
-  const s = Math.max(0, Number(totalSeconds) || 0);
-  const mm = String(Math.floor(s / 60)).padStart(2, "0");
-  const ss = String(s % 60).padStart(2, "0");
-  return `${mm}:${ss}`;
+// Variables 3D
+let scene, camera, renderer, controls;
+let tileMeshes = [];
+let towerGroups = {};
+let heroMeshes = {};
+let heroVisualPos = {}; // índice actual interpolado
+let animQueue = {};
+let centerCrystal = null;
+let clock = new THREE.Clock();
+
+const BOARD_SIDE = 7; // 24 casillas en perímetro de 7x7
+const TILE_SIZE = 2.15;
+
+function getTileWorldPos(index) {
+  const half = ((BOARD_SIDE - 1) * TILE_SIZE) / 2;
+  let col = 0, row = 0;
+  if (index <= 6) {
+    col = index; row = 0;
+  } else if (index <= 12) {
+    col = 6; row = index - 6;
+  } else if (index <= 18) {
+    col = 6 - (index - 12); row = 6;
+  } else {
+    col = 0; row = 6 - (index - 18);
+  }
+  return new THREE.Vector3(col * TILE_SIZE - half, 0, row * TILE_SIZE - half);
+}
+
+function makeLabelTexture(text, subtext = "", borderColor = "#00f5ff") {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#10162b";
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 14;
+  ctx.strokeRect(10, 10, 236, 236);
+
+  ctx.fillStyle = "#eef6ff";
+  ctx.font = "bold 28px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  const words = text.split(" ");
+  let y = 110;
+  let line = "";
+  for (const w of words) {
+    const test = line ? line + " " + w : w;
+    if (ctx.measureText(test).width > 200) {
+      ctx.fillText(line, 128, y);
+      line = w;
+      y += 34;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, 128, y);
+
+  if (subtext) {
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 24px Segoe UI, sans-serif";
+    ctx.fillText(subtext, 128, 210);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildHero3D(hero) {
+  const group = new THREE.Group();
+  const color = new THREE.Color(hero.color);
+
+  // Base brillante
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 0.52, 0.14, 24),
+    new THREE.MeshStandardMaterial({ color: 0x161c33, metalness: 0.7, roughness: 0.2 })
+  );
+  base.position.y = 0.07;
+  group.add(base);
+
+  // Anillo de aura
+  const aura = new THREE.Mesh(
+    new THREE.TorusGeometry(0.46, 0.04, 12, 32),
+    new THREE.MeshBasicMaterial({ color })
+  );
+  aura.rotation.x = Math.PI / 2;
+  aura.position.y = 0.15;
+  group.add(aura);
+
+  // Cuerpo estilizado
+  const body = new THREE.Mesh(
+    new THREE.ConeGeometry(0.32, 0.95, 16),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.3 })
+  );
+  body.position.y = 0.62;
+  body.castShadow = true;
+  group.add(body);
+
+  // Cabeza
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 18, 18),
+    new THREE.MeshStandardMaterial({ color: 0xfff1dc, roughness: 0.4 })
+  );
+  head.position.y = 1.22;
+  head.castShadow = true;
+  group.add(head);
+
+  // Accesorio distintivo por héroe
+  if (hero.id === "juggernaut") {
+    const sword = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.9, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, roughness: 0.15 })
+    );
+    sword.position.set(0.36, 0.75, 0.1);
+    sword.rotation.z = -0.35;
+    group.add(sword);
+  } else if (hero.id === "cm") {
+    const staff = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 1.25, 8),
+      new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x007799 })
+    );
+    staff.position.set(0.35, 0.8, 0.1);
+    group.add(staff);
+  } else if (hero.id === "invoker") {
+    const orbs = [0x00e5ff, 0xff2bd6, 0xffae00];
+    orbs.forEach((c, idx) => {
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.09, 12, 12),
+        new THREE.MeshBasicMaterial({ color: c })
+      );
+      const a = (idx / 3) * Math.PI * 2;
+      orb.position.set(Math.cos(a) * 0.45, 1.35, Math.sin(a) * 0.45);
+      orb.userData.isOrb = true;
+      orb.userData.angle = a;
+      group.add(orb);
+    });
+  } else {
+    // Pudge hook
+    const hook = new THREE.Mesh(
+      new THREE.TorusGeometry(0.16, 0.04, 8, 16, Math.PI * 1.4),
+      new THREE.MeshStandardMaterial({ color: 0xbbbbbb, metalness: 0.9, roughness: 0.25 })
+    );
+    hook.position.set(0.36, 0.82, 0.1);
+    group.add(hook);
+  }
+
+  return group;
+}
+
+function init3D(boardData) {
+  if (scene) return;
+  const container = document.getElementById("sceneContainer");
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x070b18);
+  scene.fog = new THREE.Fog(0x070b18, 22, 48);
+
+  camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 15, 16);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  container.appendChild(renderer.domElement);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI / 2.2;
+  controls.minDistance = 8;
+  controls.maxDistance = 30;
+
+  // Iluminación
+  const ambient = new THREE.AmbientLight(0x8aa8ff, 0.75);
+  scene.add(ambient);
+
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
+  dirLight.position.set(10, 20, 10);
+  dirLight.castShadow = true;
+  scene.add(dirLight);
+
+  // Plataforma central
+  const centerFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(10.8, 0.35, 10.8),
+    new THREE.MeshStandardMaterial({ color: 0x0f162c, roughness: 0.7, metalness: 0.2 })
+  );
+  centerFloor.position.y = -0.2;
+  centerFloor.receiveShadow = true;
+  scene.add(centerFloor);
+
+  // Ancient / Cristal central flotante
+  centerCrystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(1.4, 0),
+    new THREE.MeshStandardMaterial({ color: 0x00f5ff, emissive: 0x0066aa, emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.5 })
+  );
+  centerCrystal.position.set(0, 2.2, 0);
+  scene.add(centerCrystal);
+
+  // Casillas
+  tileMeshes = [];
+  boardData.forEach((tile) => {
+    const pos = getTileWorldPos(tile.id);
+    const sub = tile.price > 0 ? `${tile.price}g` : "";
+    const topTex = makeLabelTexture(tile.name, sub, tile.color);
+
+    const materials = [
+      new THREE.MeshStandardMaterial({ color: tile.color, roughness: 0.5 }),
+      new THREE.MeshStandardMaterial({ color: tile.color, roughness: 0.5 }),
+      new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.4 }),
+      new THREE.MeshStandardMaterial({ color: 0x0c1020 }),
+      new THREE.MeshStandardMaterial({ color: tile.color, roughness: 0.5 }),
+      new THREE.MeshStandardMaterial({ color: tile.color, roughness: 0.5 }),
+    ];
+
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(TILE_SIZE - 0.1, 0.35, TILE_SIZE - 0.1), materials);
+    mesh.position.set(pos.x, 0, pos.z);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    tileMeshes.push(mesh);
+
+    // Marcador de dueño / torres
+    const tg = new THREE.Group();
+    tg.position.set(pos.x, 0.2, pos.z);
+    scene.add(tg);
+    towerGroups[tile.id] = tg;
+  });
+
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate3D();
+}
+
+function animate3D() {
+  requestAnimationFrame(animate3D);
+  const dt = clock.getDelta();
+  const t = clock.getElapsedTime();
+
+  if (centerCrystal) {
+    centerCrystal.rotation.y += dt * 0.7;
+    centerCrystal.position.y = 2.2 + Math.sin(t * 2) * 0.25;
+  }
+
+  // Animación de héroes (salto casilla a casilla + respiración + orbes)
+  Object.entries(heroMeshes).forEach(([pid, mesh], idx) => {
+    const targetTile = animQueue[pid] ?? 0;
+    const current = heroVisualPos[pid] ?? 0;
+
+    let hopY = 0;
+    if (Math.abs(targetTile - current) > 0.02) {
+      const next = current + Math.sign(targetTile - current) * Math.min(Math.abs(targetTile - current), dt * 4.5);
+      heroVisualPos[pid] = next;
+      const frac = next - Math.floor(next);
+      hopY = Math.sin(frac * Math.PI) * 1.1;
+    } else {
+      heroVisualPos[pid] = targetTile;
+    }
+
+    const tileIdx = ((Math.round(heroVisualPos[pid]) % 24) + 24) % 24;
+    const basePos = getTileWorldPos(tileIdx);
+    const offsetAngle = (idx / 4) * Math.PI * 2;
+    mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, basePos.x + Math.cos(offsetAngle) * 0.42, 0.2);
+    mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, basePos.z + Math.sin(offsetAngle) * 0.42, 0.2);
+    mesh.position.y = 0.18 + hopY + Math.sin(t * 3.5 + idx) * 0.04;
+    mesh.rotation.y = t * 0.8 + idx;
+
+    mesh.children.forEach((child) => {
+      if (child.userData.isOrb) {
+        const a = child.userData.angle + t * 3.2;
+        child.position.set(Math.cos(a) * 0.48, 1.35 + Math.sin(t * 4) * 0.06, Math.sin(a) * 0.48);
+      }
+    });
+  });
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function sync3DState(state) {
+  init3D(state.board);
+
+  const activeIds = new Set();
+  state.players.forEach((p) => {
+    activeIds.add(p.pid);
+    if (!heroMeshes[p.pid]) {
+      const mesh = buildHero3D(p.hero);
+      const start = getTileWorldPos(p.position);
+      mesh.position.set(start.x, 0.18, start.z);
+      scene.add(mesh);
+      heroMeshes[p.pid] = mesh;
+      heroVisualPos[p.pid] = p.position;
+    }
+    animQueue[p.pid] = p.position;
+    heroMeshes[p.pid].visible = !p.bankrupt;
+  });
+
+  Object.keys(heroMeshes).forEach((pid) => {
+    if (!activeIds.has(pid)) {
+      scene.remove(heroMeshes[pid]);
+      delete heroMeshes[pid];
+    }
+  });
+
+  // Renderizar torres / dueños
+  Object.values(towerGroups).forEach((g) => g.clear());
+  Object.entries(state.owners || {}).forEach(([tid, ownerPid]) => {
+    const owner = state.players.find((p) => p.pid === ownerPid);
+    if (!owner) return;
+    const g = towerGroups[Number(tid)];
+    if (!g) return;
+    const level = state.towers?.[tid] ?? 0;
+
+    // Bandera de dueño
+    const flag = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.16, 0.25 + level * 0.28, 12),
+      new THREE.MeshStandardMaterial({ color: owner.hero.color, emissive: owner.hero.color, emissiveIntensity: 0.3 })
+    );
+    flag.position.set(0.62, 0.15 + level * 0.14, -0.62);
+    g.add(flag);
+  });
+}
+
+function showToast(text) {
+  const toast = document.getElementById("eventToast");
+  toast.textContent = text;
+  toast.classList.remove("hidden");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
+}
+
+function renderHUD(state) {
+  document.getElementById("roomCodeText").textContent = state.room_code;
+  document.getElementById("potAmount").textContent = state.secret_shop_pot;
+
+  const myPlayer = state.players.find((p) => p.pid === state.player_id);
+  const current = state.players.find((p) => p.pid === state.current_turn);
+  const isMyTurn = state.status === "playing" && state.current_turn === state.player_id;
+
+  const turnBanner = document.getElementById("turnBanner");
+  if (state.status === "lobby") {
+    turnBanner.textContent = `Lobby (${state.players.length} héroes) — Mínimo 2 para iniciar`;
+  } else if (state.status === "finished") {
+    const winner = state.players.find((p) => p.pid === state.winner_id);
+    turnBanner.textContent = winner ? `🏆 ¡Ganador: ${winner.username}!` : "Partida finalizada";
+  } else if (current) {
+    turnBanner.textContent = isMyTurn ? "¡ES TU TURNO!" : `Turno de: ${current.username}`;
+  }
+
+  // Lista de jugadores
+  const panel = document.getElementById("playersPanel");
+  panel.innerHTML = "";
+  state.players.forEach((p) => {
+    const div = document.createElement("div");
+    div.className = `player-card${p.pid === state.current_turn && state.status === "playing" ? " active" : ""}${p.bankrupt ? " dead" : ""}`;
+    div.style.borderLeftColor = p.hero.color;
+    const statusTags = [
+      p.in_roshan ? "👹 Roshan" : "",
+      p.buff_invis ? "👻 Invis" : "",
+      p.buff_double ? "⚔️ x2" : "",
+      p.bankrupt ? "💀 Eliminado" : "",
+    ].filter(Boolean).join(" ");
+    div.innerHTML = `<strong>${p.username}</strong> (${p.hero.name})<br>💰 ${p.gold} oro ${statusTags ? `<br><small>${statusTags}</small>` : ""}`;
+    panel.appendChild(div);
+  });
+
+  // Logs
+  const logPanel = document.getElementById("logPanel");
+  logPanel.innerHTML = "";
+  (state.logs || []).slice().reverse().forEach((line) => {
+    const d = document.createElement("div");
+    d.className = "log-line";
+    d.textContent = line;
+    logPanel.appendChild(d);
+  });
+
+  // Botones
+  const btnStart = document.getElementById("btnStart");
+  const btnRoll = document.getElementById("btnRoll");
+  const btnPayRoshan = document.getElementById("btnPayRoshan");
+  const btnBuy = document.getElementById("btnBuy");
+  const btnUpgrade = document.getElementById("btnUpgrade");
+  const btnEndTurn = document.getElementById("btnEndTurn");
+  const diceBadge = document.getElementById("diceBadge");
+
+  [btnStart, btnRoll, btnPayRoshan, btnBuy, btnUpgrade, btnEndTurn, diceBadge].forEach((el) => el.classList.add("hidden"));
+
+  if (state.status === "lobby" && state.players.length >= 2) {
+    btnStart.classList.remove("hidden");
+  }
+
+  if (state.status === "playing") {
+    diceBadge.classList.remove("hidden");
+    diceBadge.textContent = `🎲 ${state.last_dice[0]} + ${state.last_dice[1]}`;
+  }
+
+  if (isMyTurn && myPlayer) {
+    const tile = state.board[myPlayer.position];
+    const owner = state.owners?.[String(tile.id)];
+    const towerLv = state.towers?.[String(tile.id)] ?? 0;
+
+    if (!state.has_rolled) {
+      btnRoll.classList.remove("hidden");
+      if (myPlayer.in_roshan && myPlayer.gold >= 150) {
+        btnPayRoshan.classList.remove("hidden");
+      }
+    } else {
+      btnEndTurn.classList.remove("hidden");
+      if (tile.type === "property" && !owner && myPlayer.gold >= tile.price) {
+        btnBuy.classList.remove("hidden");
+        btnBuy.textContent = `Comprar ${tile.name} (${tile.price}g)`;
+      }
+      if (owner === myPlayer.pid && towerLv < 3) {
+        const upCost = Math.max(60, Math.floor(tile.price * 0.5));
+        if (myPlayer.gold >= upCost) {
+          btnUpgrade.classList.remove("hidden");
+          btnUpgrade.textContent = `Mejorar Torre Nv.${towerLv + 1} (${upCost}g)`;
+        }
+      }
+    }
+  }
+
+  if (state.last_event?.text && state.status === "playing") {
+    showToast(state.last_event.text);
+  }
+}
+
+function sendMsg(payload) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(payload));
+  }
 }
 
 function getUsername() {
   const input = document.getElementById("usernameInput");
   const raw = (input?.value || "").trim().slice(0, 16);
-  if (raw) {
-    localStorage.setItem("ahorcado_username", raw);
-    return raw;
-  }
-  return localStorage.getItem("ahorcado_username") || "";
+  if (raw) localStorage.setItem("dota_monopoly_user", raw);
+  return raw || localStorage.getItem("dota_monopoly_user") || "";
 }
 
-function labelForPlayer(state, pid) {
-  if (!pid) return "";
-  return state?.usernames?.[pid] || pid;
-}
-
-function updateTimerUI(elapsed, duration) {
-  const remaining = Math.max(0, duration - elapsed);
-  const timerBox = document.querySelector(".timer-box");
-  document.getElementById("timerText").textContent = formatTime(elapsed);
-  document.getElementById("remainingText").textContent = `/ ${formatTime(duration)}`;
-  timerBox.classList.toggle("urgent", remaining <= 15 && currentState?.status === "playing");
-}
-
-function drawHangman(canvas, errors, isRival = false) {
-  const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const color = isRival ? "#ff2bd6" : "#00f5ff";
-
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 10;
-  ctx.lineWidth = 3;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  ctx.strokeRect(36, 162, 68, 14);
-  ctx.beginPath();
-  ctx.moveTo(70, 162);
-  ctx.lineTo(70, 20);
-  ctx.lineTo(142, 20);
-  ctx.lineTo(142, 42);
-  ctx.stroke();
-
-  if (errors >= 1) { ctx.beginPath(); ctx.arc(142, 58, 16, 0, Math.PI * 2); ctx.stroke(); }
-  if (errors >= 2) { ctx.beginPath(); ctx.moveTo(142, 74); ctx.lineTo(142, 118); ctx.stroke(); }
-  if (errors >= 3) { ctx.beginPath(); ctx.moveTo(142, 84); ctx.lineTo(123, 106); ctx.stroke(); }
-  if (errors >= 4) { ctx.beginPath(); ctx.moveTo(142, 84); ctx.lineTo(161, 106); ctx.stroke(); }
-  if (errors >= 5) { ctx.beginPath(); ctx.moveTo(142, 118); ctx.lineTo(125, 154); ctx.stroke(); }
-  if (errors >= 6) { ctx.beginPath(); ctx.moveTo(142, 118); ctx.lineTo(159, 154); ctx.stroke(); }
-
-  ctx.restore();
-}
-
-async function crearSala() {
-  document.getElementById("lobbyMsg").textContent = "";
-  const username = getUsername();
-  if (!username) {
-    document.getElementById("lobbyMsg").textContent = "Escribe tu nombre de usuario antes de crear la sala.";
-    return;
-  }
-  try {
-    const res = await fetch("/api/rooms", { method: "POST" });
-    const data = await res.json();
-    conectarSala(data.room_code, username);
-  } catch {
-    document.getElementById("lobbyMsg").textContent = "No se pudo crear la sala.";
-  }
-}
-
-function unirseSala() {
-  const code = document.getElementById("joinCode").value.trim().toUpperCase();
-  const username = getUsername();
-  if (!username) {
-    document.getElementById("lobbyMsg").textContent = "Escribe tu nombre de usuario antes de unirte.";
-    return;
-  }
-  if (!code) {
-    document.getElementById("lobbyMsg").textContent = "Escribe un código de sala.";
-    return;
-  }
-  conectarSala(code, username);
-}
-
-function conectarSala(code, username = getUsername()) {
+function conectarSala(code, username) {
   roomCode = code.toUpperCase();
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const query = username ? `?username=${encodeURIComponent(username)}` : "";
-  ws = new WebSocket(`${proto}//${location.host}/ws/${roomCode}${query}`);
+  ws = new WebSocket(`${proto}//${location.host}/ws/${roomCode}?username=${encodeURIComponent(username)}`);
 
   ws.onopen = () => {
     document.getElementById("lobbyView").classList.add("hidden");
     document.getElementById("gameView").classList.remove("hidden");
-    document.getElementById("roomCodeText").textContent = roomCode;
-    pingTimer = setInterval(() => {
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: "ping" }));
-      }
-    }, 20000);
+    pingTimer = setInterval(() => sendMsg({ type: "ping" }), 20000);
   };
 
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === "error") {
-      document.getElementById("lobbyMsg").textContent = msg.message;
-      salirSala();
-      return;
-    }
-    if (msg.type === "notice") {
-      document.getElementById("setterMsg").textContent = msg.message;
-      return;
-    }
-    if (msg.type === "tick") {
-      updateTimerUI(msg.elapsed_seconds, msg.remaining_seconds + msg.elapsed_seconds);
-      return;
-    }
     if (msg.type === "state") {
       currentState = msg;
-      renderState(msg);
+      sync3DState(msg);
+      renderHUD(msg);
     }
   };
 
@@ -138,274 +472,40 @@ function conectarSala(code, username = getUsername()) {
   };
 }
 
-function salirSala() {
-  if (ws) { ws.close(); ws = null; }
-  if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
-  document.getElementById("gameView").classList.add("hidden");
-  document.getElementById("lobbyView").classList.remove("hidden");
-}
+// Funciones globales para botones HTML
+window.crearSala = async () => {
+  const username = getUsername();
+  if (!username) { document.getElementById("lobbyMsg").textContent = "Escribe tu nombre primero."; return; }
+  const res = await fetch("/api/rooms", { method: "POST" });
+  const data = await res.json();
+  conectarSala(data.room_code, username);
+};
 
-function copiarEnlace() {
-  const url = `${location.origin}/?sala=${roomCode}`;
-  navigator.clipboard.writeText(url).then(() => {
-    const btn = document.getElementById("copyBtn");
-    btn.textContent = "¡Copiado!";
-    setTimeout(() => { btn.textContent = "Copiar enlace"; }, 1800);
-  });
-}
+window.unirseSala = () => {
+  const username = getUsername();
+  const code = document.getElementById("joinCode").value.trim().toUpperCase();
+  if (!username || !code) { document.getElementById("lobbyMsg").textContent = "Ingresa usuario y código."; return; }
+  conectarSala(code, username);
+};
 
-function enviarPalabra() {
-  const word = document.getElementById("secretWordInput").value.trim();
-  const hint = document.getElementById("hintInput").value.trim();
-  document.getElementById("setterMsg").textContent = "";
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ type: "set_word", word, hint }));
-    document.getElementById("secretWordInput").value = "";
-    document.getElementById("hintInput").value = "";
-  }
-}
+window.salirSala = () => {
+  if (ws) ws.close();
+  location.reload();
+};
 
-function enviarLetra(letter) {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ type: "guess", letter }));
-  }
-}
+window.copiarEnlace = () => {
+  navigator.clipboard.writeText(`${location.origin}/?sala=${roomCode}`);
+  showToast("Enlace copiado al portapapeles");
+};
 
-function nuevaRonda() {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ type: "new_round" }));
-  }
-}
+window.iniciarPartida = () => sendMsg({ type: "start_game" });
+window.lanzarDados = () => sendMsg({ type: "roll" });
+window.pagarRoshan = () => sendMsg({ type: "pay_roshan" });
+window.comprarPropiedad = () => sendMsg({ type: "buy_property" });
+window.mejorarTorre = () => sendMsg({ type: "upgrade_tower" });
+window.terminarTurno = () => sendMsg({ type: "end_turn" });
 
-function createWordSlotsElement(wordDisplay) {
-  const wrap = document.createElement("div");
-  wrap.className = "word-display compact";
-  wordDisplay.forEach((ch) => {
-    const div = document.createElement("div");
-    if (ch === " ") {
-      div.className = "letter-slot space";
-    } else {
-      div.className = "letter-slot";
-      div.textContent = ch ? ch : "";
-    }
-    wrap.appendChild(div);
-  });
-  return wrap;
-}
-
-function createBoardCard({ title, badgeText, badgeClass, board, isRival, labelText }) {
-  const card = document.createElement("article");
-  card.className = `panel board-card${isRival ? " rival-card" : ""}`;
-
-  const header = document.createElement("div");
-  header.className = "board-header";
-  const h3 = document.createElement("h3");
-  h3.textContent = title;
-  const badge = document.createElement("span");
-  badge.className = `badge ${badgeClass}`;
-  badge.textContent = badgeText;
-  header.append(h3, badge);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = 220;
-  canvas.height = 190;
-  drawHangman(canvas, board.errors, isRival);
-
-  const wordSlots = createWordSlotsElement(board.word_display);
-
-  const label = document.createElement("p");
-  label.className = "hint-display";
-  label.textContent = labelText || "";
-  if (!labelText) label.classList.add("hidden");
-
-  const last = document.createElement("p");
-  last.className = "last-guess";
-  if (board.last_guess) {
-    if (board.last_guess.correct) {
-      last.textContent = `✔ Acertó la letra "${board.last_guess.letter}"`;
-      last.classList.add("ok");
-    } else {
-      last.textContent = `✘ Falló con la letra "${board.last_guess.letter}"`;
-      last.classList.add("bad");
-    }
-  }
-
-  card.append(header, canvas, wordSlots, label, last);
-  return card;
-}
-
-function renderScores(state) {
-  const box = document.getElementById("scoreBox");
-  box.innerHTML = "";
-  state.players.forEach((pid, idx) => {
-    if (idx > 0) {
-      const sep = document.createElement("span");
-      sep.textContent = "|";
-      box.appendChild(sep);
-    }
-    const item = document.createElement("span");
-    const isMe = pid === state.player_id;
-    const name = labelForPlayer(state, pid);
-    item.innerHTML = `${name}${isMe ? " (Tú)" : ""}: <strong>${state.scores[pid] ?? 0}</strong>`;
-    box.appendChild(item);
-  });
-}
-
-function renderKeyboard(state) {
-  const kb = document.getElementById("keyboardPanel");
-  kb.innerHTML = "";
-  const target = state.target_board;
-  if (!target) return;
-
-  const guessedSet = new Set(target.guessed_letters);
-  const wrongSet = new Set(target.wrong_letters);
-  const canGuess = state.status === "playing" && !target.finished;
-
-  ALPHABET.forEach((letter) => {
-    const btn = document.createElement("button");
-    btn.className = "key-btn";
-    btn.textContent = letter;
-
-    if (guessedSet.has(letter)) {
-      btn.classList.add("correct");
-      btn.disabled = true;
-    } else if (wrongSet.has(letter)) {
-      btn.classList.add("wrong");
-      btn.disabled = true;
-    } else if (!canGuess) {
-      btn.disabled = true;
-    }
-
-    btn.onclick = () => enviarLetra(letter);
-    kb.appendChild(btn);
-  });
-}
-
-function renderState(state) {
-  renderScores(state);
-  updateTimerUI(state.elapsed_seconds, state.round_duration);
-
-  const banner = document.getElementById("statusBanner");
-  const setterPanel = document.getElementById("setterPanel");
-  const duelBoards = document.getElementById("duelBoards");
-  const keyboardPanel = document.getElementById("keyboardPanel");
-  const resultPanel = document.getElementById("resultPanel");
-
-  setterPanel.classList.add("hidden");
-  duelBoards.classList.add("hidden");
-  keyboardPanel.classList.add("hidden");
-  resultPanel.classList.add("hidden");
-
-  const mine = state.my_authored_board;
-  const target = state.target_board;
-  const totalPlayers = state.players.length;
-  const myName = labelForPlayer(state, state.player_id);
-
-  if (state.status === "setting_words") {
-    banner.textContent =
-      totalPlayers >= 2
-        ? `Fase de palabras (${state.ready_count}/${totalPlayers} listos) · Tiempo total: ${formatTime(state.round_duration)}`
-        : "Esperando más jugadores... (ya puedes escribir tu palabra)";
-    setterPanel.classList.remove("hidden");
-    const statusEl = document.getElementById("setterStatus");
-    if (mine.has_word) {
-      statusEl.textContent = `✔ ${myName}, tu palabra está guardada. Esperando a los demás (${state.ready_count}/${totalPlayers})...`;
-    } else {
-      statusEl.textContent = `${myName}, escribe tu palabra secreta. (${totalPlayers} conectado${totalPlayers === 1 ? "" : "s"})`;
-    }
-    return;
-  }
-
-  duelBoards.classList.remove("hidden");
-  duelBoards.innerHTML = "";
-
-  if (target) {
-    const targetOwnerName = labelForPlayer(state, target.owner);
-    const myBadgeText = target.finished
-      ? (target.won ? "✔ Adivinaste" : "✘ Ahorcado")
-      : `${target.errors}/${target.max_errors} fallos`;
-    const myBadgeClass = target.finished ? (target.won ? "ok" : "bad") : "";
-    const myCard = createBoardCard({
-      title: `Tu intento (palabra de ${targetOwnerName})`,
-      badgeText: myBadgeText,
-      badgeClass: myBadgeClass,
-      board: target,
-      isRival: false,
-      labelText: target.hint ? `Pista: ${target.hint}` : "",
-    });
-    duelBoards.appendChild(myCard);
-  }
-
-  state.other_boards.forEach((b) => {
-    const isMyWord = b.owner === state.player_id;
-    const ownerName = labelForPlayer(state, b.owner);
-    const guesserName = labelForPlayer(state, b.guesser);
-    const badgeText = b.finished
-      ? (b.won ? "✔ Acertó" : "✘ Se ahorcó")
-      : `${b.errors}/${b.max_errors} fallos`;
-    const badgeClass = b.finished ? (b.won ? "ok" : "bad") : "";
-    const labelText = isMyWord
-      ? (state.status === "finished"
-          ? `Tu palabra era: ${b.secret_word}`
-          : `Tu palabra (${b.word_length} letras) · Adivina ${guesserName}`)
-      : (state.status === "finished"
-          ? `Palabra de ${ownerName}: ${b.secret_word}`
-          : `Palabra de ${ownerName} · Adivina ${guesserName}`);
-
-    const card = createBoardCard({
-      title: isMyWord ? `${guesserName} (tu palabra)` : `${guesserName} (palabra de ${ownerName})`,
-      badgeText,
-      badgeClass,
-      board: b,
-      isRival: true,
-      labelText,
-    });
-    duelBoards.appendChild(card);
-  });
-
-  if (state.status === "playing") {
-    const targetOwnerName = labelForPlayer(state, target?.owner);
-    banner.textContent = target?.finished
-      ? "¡Terminaste tu palabra! Esperando a que terminen los demás..."
-      : `¡En curso! ${myName}, adivina la palabra de ${targetOwnerName}`;
-    keyboardPanel.classList.remove("hidden");
-    renderKeyboard(state);
-  } else if (state.status === "finished") {
-    banner.textContent = "¡Ronda terminada!";
-    resultPanel.classList.remove("hidden");
-    const allBoards = [...state.other_boards, ...(target ? [target] : [])];
-    const assignments = state.assignments || {};
-    const winners = state.players.filter((pid) => {
-      const owner = assignments[pid];
-      return owner && allBoards.find((b) => b && b.owner === owner)?.won;
-    });
-    const winnerNames = winners.map((pid) => labelForPlayer(state, pid));
-    document.getElementById("resultTitle").textContent =
-      winnerNames.length > 0 ? `🏆 Adivinaron: ${winnerNames.join(", ")}` : "😵 Nadie completó su palabra";
-    document.getElementById("resultSummary").textContent =
-      `Tiempo total: ${formatTime(state.elapsed_seconds)} / ${formatTime(state.round_duration)}`;
-  }
-}
-
-window.addEventListener("keydown", (e) => {
-  if (!currentState || currentState.status !== "playing") return;
-  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
-  const key = e.key.toUpperCase();
-  if (ALPHABET.includes(key)) {
-    enviarLetra(key);
-  }
-});
-
-const savedUsername = localStorage.getItem("ahorcado_username");
-if (savedUsername) {
-  document.getElementById("usernameInput").value = savedUsername;
-}
-
-const params = new URLSearchParams(location.search);
-const salaParam = params.get("sala");
-if (salaParam) {
-  document.getElementById("joinCode").value = salaParam.toUpperCase();
-  if (savedUsername) {
-    conectarSala(salaParam.toUpperCase(), savedUsername);
-  }
-}
+const saved = localStorage.getItem("dota_monopoly_user");
+if (saved) document.getElementById("usernameInput").value = saved;
+const salaParam = new URLSearchParams(location.search).get("sala");
+if (salaParam) document.getElementById("joinCode").value = salaParam.toUpperCase();

@@ -3,85 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>El Ahorcado Online — Multijugador</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <title>Dota Monopoly 3D — Multijugador</title>
   <link rel="stylesheet" href="/static/diseño.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
-  <main class="notebook">
-    <header class="header">
-      <div class="doodle-letters" aria-hidden="true">
-        <span>A</span><span>B</span><span>C</span><span>E</span><span>M</span>
-      </div>
-      <h1>EL AHORCADO</h1>
-      <p class="subtitle">d u e l o &nbsp; m u l t i j u g a d o r</p>
-    </header>
-
-    <!-- LOBBY -->
-    <section id="lobbyView" class="panel lobby-panel">
-      <p class="intro-text">
-        Sala para 2 o más jugadores: escribe tu nombre de usuario, todos ponen una palabra secreta, se suma <strong>1:30 por cada jugador</strong> conectado y compiten en vivo.
-      </p>
-      <div class="lobby-actions">
-        <div class="join-group">
-          <input type="text" id="usernameInput" maxlength="16" placeholder="Tu nombre de usuario" autocomplete="off" />
-        </div>
-        <button class="btn primary" onclick="crearSala()">Crear Sala Nueva</button>
-        <div class="join-group">
+  <!-- LOBBY -->
+  <section id="lobbyView" class="overlay-lobby">
+    <div class="lobby-card">
+      <h1>DOTA MONOPOLY 3D</h1>
+      <p class="subtitle">Fuente · Tienda Secreta · Runas · Roshan</p>
+      <input type="text" id="usernameInput" maxlength="16" placeholder="Tu nombre de invocador" autocomplete="off" />
+      <div class="lobby-buttons">
+        <button class="btn primary" onclick="window.crearSala()">Crear Sala</button>
+        <div class="join-row">
           <input type="text" id="joinCode" maxlength="8" placeholder="CÓDIGO" autocomplete="off" />
-          <button class="btn" onclick="unirseSala()">Unirse</button>
+          <button class="btn" onclick="window.unirseSala()">Unirse</button>
         </div>
       </div>
       <p id="lobbyMsg" class="msg-error"></p>
-    </section>
+    </div>
+  </section>
 
-    <!-- JUEGO -->
-    <section id="gameView" class="hidden">
-      <div class="top-info">
-        <div class="room-box">
-          Sala: <strong id="roomCodeText">-----</strong>
-          <button id="copyBtn" class="btn-small" onclick="copiarEnlace()">Copiar enlace</button>
-        </div>
-        <div class="timer-box">
-          ⏱ <strong id="timerText">00:00</strong> <span id="remainingText">/ 01:30</span>
-        </div>
-        <div id="scoreBox" class="score-box"></div>
-        <button class="btn-small danger" onclick="salirSala()">Salir</button>
-      </div>
+  <!-- JUEGO 3D -->
+  <section id="gameView" class="hidden">
+    <div id="sceneContainer"></div>
 
-      <div id="statusBanner" class="status-banner">Esperando jugadores...</div>
+    <!-- HUD SUPERIOR -->
+    <div class="hud-top">
+      <div class="pill">Sala: <strong id="roomCodeText">-----</strong> <button class="btn-mini" onclick="window.copiarEnlace()">Copiar</button></div>
+      <div class="pill gold-pot">Tienda Secreta (Pozo): <strong id="potAmount">200</strong> 💰</div>
+      <div class="pill" id="turnBanner">Esperando...</div>
+      <button class="btn-mini danger" onclick="window.salirSala()">Salir</button>
+    </div>
 
-      <!-- Fase 1: todos ponen palabra -->
-      <div id="setterPanel" class="panel setter-panel hidden">
-        <h2>Pon tu palabra secreta para el grupo</h2>
-        <div class="setter-form">
-          <input type="text" id="secretWordInput" maxlength="20" placeholder="Ej: COMPUTADORA" autocomplete="off" />
-          <input type="text" id="hintInput" maxlength="80" placeholder="Pista opcional (ej: máquina)" autocomplete="off" />
-          <button class="btn primary" onclick="enviarPalabra()">Guardar Palabra</button>
-        </div>
-        <p id="setterStatus" class="msg-info"></p>
-        <p id="setterMsg" class="msg-error"></p>
-      </div>
+    <!-- JUGADORES -->
+    <aside id="playersPanel" class="hud-players"></aside>
 
-      <!-- Fase 2: tableros dinámicos -->
-      <div id="duelBoards" class="duel-grid hidden"></div>
+    <!-- LOG DE EVENTOS -->
+    <aside id="logPanel" class="hud-logs"></aside>
 
-      <!-- Teclado para adivinar tu palabra asignada -->
-      <div id="keyboardPanel" class="keyboard hidden"></div>
+    <!-- CONTROLES DE TURNO -->
+    <div class="hud-actions" id="actionBar">
+      <button id="btnStart" class="btn primary hidden" onclick="window.iniciarPartida()">Iniciar Partida</button>
+      <div id="diceBadge" class="dice-badge hidden">🎲 1 + 1</div>
+      <button id="btnRoll" class="btn primary hidden" onclick="window.lanzarDados()">Lanzar Dados</button>
+      <button id="btnPayRoshan" class="btn warn hidden" onclick="window.pagarRoshan()">Pagar 150 Oro (Roshan)</button>
+      <button id="btnBuy" class="btn success hidden" onclick="window.comprarPropiedad()">Comprar</button>
+      <button id="btnUpgrade" class="btn info hidden" onclick="window.mejorarTorre()">Mejorar Torre</button>
+      <button id="btnEndTurn" class="btn hidden" onclick="window.terminarTurno()">Terminar Turno</button>
+    </div>
 
-      <!-- Fin de ronda -->
-      <div id="resultPanel" class="panel result-panel hidden">
-        <h2 id="resultTitle"></h2>
-        <p id="resultSummary"></p>
-        <div class="result-actions">
-          <button class="btn primary" onclick="nuevaRonda()">Nueva Ronda (Todos ponen palabra)</button>
-        </div>
-      </div>
-    </section>
-  </main>
+    <!-- BANNER CENTRAL DE EVENTO / RUNA -->
+    <div id="eventToast" class="event-toast hidden"></div>
+  </section>
 
-  <script src="/static/comportamiento.js"></script>
+  <script type="module" src="/static/comportamiento.js"></script>
 </body>
 </html>
