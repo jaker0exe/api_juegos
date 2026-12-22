@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 let ws = null;
 let pingTimer = null;
@@ -15,6 +16,7 @@ let heroVisualPos = {};
 let animQueue = {};
 let deckGroups = {};
 let deckTopCards = {};
+let runeCrystals = [];
 let cardDrawAnim = null; // { deckKey, progress, label }
 let raycaster, pointer;
 let clock = new THREE.Clock();
@@ -42,8 +44,8 @@ const DECK_CONFIGS = {
     subtitle: "Arca Comunal",
     color: "#ffd700",
     image: "/static/img/tipo_oro.jpeg",
-    x: -5.1,
-    z: 0.4,
+    x: -4.6,
+    z: -4.6,
     rotY: 0.22,
   },
   random: {
@@ -52,8 +54,8 @@ const DECK_CONFIGS = {
     subtitle: "Habilidades",
     color: "#ff2bd6",
     image: "/static/img/tipo_runa.png",
-    x: 5.1,
-    z: -0.4,
+    x: 4.6,
+    z: 4.6,
     rotY: -0.22,
   },
 };
@@ -156,6 +158,7 @@ function buildDeck3D(cfg, loader) {
   const group = new THREE.Group();
   group.position.set(cfg.x, 0.05, cfg.z);
   group.rotation.y = cfg.rotY;
+  group.scale.setScalar(1.6); // mismo tamaño para las dos barajas
 
   const fallbackTex = makeDeckFallbackTexture(cfg.title, cfg.subtitle, cfg.color);
   const topMat = new THREE.MeshStandardMaterial({
@@ -209,6 +212,155 @@ function buildDeck3D(cfg, loader) {
 
   scene.add(group);
   deckGroups[cfg.key] = group;
+}
+
+function buildCoinPiles() {
+  const radio = 0.5;
+  const grosor = 0.11;
+  const perfil = [
+    [0, -0.35], [0.85, -0.35], [0.85, -0.5], [1, -0.5],
+    [1, 0.5], [0.85, 0.5], [0.85, 0.35], [0, 0.35],
+  ].map(([r, h]) => new THREE.Vector2(r * radio, h * grosor));
+  // Puntos interiores duplicados para que el borde en relieve quede marcado
+  const perfilDuro = perfil.flatMap((p, i) =>
+    i === 0 || i === perfil.length - 1 ? [p] : [p, p.clone()]
+  );
+  const geo = new THREE.LatheGeometry(perfilDuro, 24);
+
+  // Entorno solo para el oro, sin cambiar la luz del resto del tablero
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffd700,
+    metalness: 0.85,
+    roughness: 0.25,
+    envMap: pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture,
+  });
+  pmrem.dispose();
+
+  // Montón de oro: columnas altas al centro y monedas sueltas en los bordes
+  const rnd = (n) => {
+    const v = Math.sin(n * 12.9898) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const coins = [];
+  const paso = 0.23;
+  const alto = 0.042;
+  let n = 0;
+  for (let row = -3; row <= 3; row++) {
+    for (let col = -5; col <= 5; col++) {
+      const x = col * paso + (row & 1 ? paso / 2 : 0);
+      const z = row * paso * 0.9;
+      if (Math.hypot(x / 1.12, z / 0.73) > 1) continue;
+      const d = Math.min(1, Math.hypot(x / 1.05, (z + 0.12) / 0.7));
+      const total = 1 + Math.round(15 * (1 - d) ** 1.4 * (0.65 + 0.55 * rnd(++n)));
+      for (let k = 0; k < total; k++) {
+        const top = k === total - 1;
+        // La moneda de arriba se inclina en los bordes y al frente
+        const tilt = top && (d > 0.6 || z > 0.2) ? (rnd(++n) - 0.3) * 1.1 : 0;
+        coins.push({
+          x: x + (rnd(++n) - 0.5) * 0.035,
+          y: alto * (k + 0.5) + Math.abs(Math.sin(tilt)) * 0.12,
+          z: z + (rnd(++n) - 0.5) * 0.035,
+          rx: tilt,
+          rz: top ? (rnd(++n) - 0.5) * Math.abs(tilt) : 0,
+        });
+      }
+    }
+  }
+
+  const mesh = new THREE.InstancedMesh(geo, mat, coins.length);
+  const dummy = new THREE.Object3D();
+  dummy.scale.set(0.26, 0.38, 0.26);
+  coins.forEach((c, idx) => {
+    dummy.position.set(c.x, c.y, c.z);
+    dummy.rotation.set(c.rx, 0, c.rz);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(idx, dummy.matrix);
+  });
+  mesh.position.y = 0.045; // cara superior de la carta
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData.deckKey = "gold";
+  deckTopCards.gold.add(mesh);
+}
+
+function buildRuneCrystals() {
+  const mat = (color, glow = 0.3) => new THREE.MeshStandardMaterial({
+    color, emissive: color, emissiveIntensity: glow,
+    roughness: 0.3, metalness: 0.15, flatShading: true,
+  });
+
+  // Cristal facetado: punta inferior, cuerpo y punta superior
+  const shard = (parent, material, r, h, x = 0, y = 0, z = 0, tilt = 0) => {
+    const pts = [[0, -0.5], [0.7, -0.28], [1, 0.3], [0.65, 0.42], [0, 0.5]]
+      .map(([pr, ph]) => new THREE.Vector2(pr * r, ph * h));
+    const mesh = new THREE.Mesh(new THREE.LatheGeometry(pts, 6), material);
+    mesh.position.set(x, y, z);
+    mesh.rotation.z = tilt;
+    parent.add(mesh);
+  };
+  const ring = (parent, material, radius, tube, y, rx, ry) => {
+    const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 32), material);
+    mesh.position.y = y;
+    mesh.rotation.set(rx, ry, 0);
+    parent.add(mesh);
+  };
+
+  const builders = [
+    (g) => { // verde con rama y hojas
+      shard(g, mat(0x6fdc2f), 0.11, 0.55);
+      const vine = mat(0x4a3428, 0);
+      ring(g, vine, 0.11, 0.018, -0.08, 1.2, 0.3);
+      ring(g, vine, 0.11, 0.018, 0.1, 1.9, -0.4);
+      [[-0.14, 0.24], [0.14, 0.18], [-0.13, -0.06]].forEach(([x, y]) => {
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0x4fb520));
+        leaf.scale.set(1.3, 0.6, 0.4);
+        leaf.position.set(x, y, 0.04);
+        g.add(leaf);
+      });
+    },
+    (g) => shard(g, mat(0x3a3447, 0.15), 0.13, 0.5), // negro
+    (g) => { // rojo
+      const m = mat(0xe8260f);
+      shard(g, m, 0.1, 0.58, -0.02);
+      shard(g, m, 0.08, 0.4, 0.08, -0.02, 0, -0.1);
+    },
+    (g) => { // amarillo triple
+      const m = mat(0xf2ad2e);
+      shard(g, m, 0.075, 0.42, -0.085, -0.02, 0.02, 0.12);
+      shard(g, m, 0.07, 0.38, 0, 0.04, -0.05);
+      shard(g, m, 0.075, 0.42, 0.085, -0.02, 0.02, -0.12);
+    },
+    (g) => { // racimo azul
+      const m = mat(0x5b8cff);
+      shard(g, m, 0.055, 0.6, 0, 0.03);
+      shard(g, m, 0.05, 0.45, -0.07, -0.04, 0.04, 0.3);
+      shard(g, m, 0.05, 0.48, 0.07, -0.03, 0.03, -0.15);
+      shard(g, m, 0.04, 0.3, -0.11, -0.1, 0, 0.7);
+    },
+    (g) => { // naranja con anillos
+      shard(g, mat(0xe8740c), 0.12, 0.48);
+      const m = mat(0xffbf0a, 0.6);
+      ring(g, m, 0.18, 0.016, 0.06, 1.2, 0.45);
+      ring(g, m, 0.18, 0.016, -0.12, 1.75, -0.2);
+    },
+    (g) => shard(g, mat(0xa62fd0), 0.13, 0.55, 0, 0, 0, -0.12), // morado
+  ];
+
+  runeCrystals = builders.map((build, i) => {
+    const g = new THREE.Group();
+    build(g);
+    g.scale.setScalar(1.2);
+    // Dos filas: 4 atrás y 3 delante
+    const back = i < 4;
+    g.position.set(back ? (i - 1.5) * 0.6 : (i - 5) * 0.6, 0.46, back ? -0.35 : 0.4);
+    g.traverse((o) => {
+      o.castShadow = true;
+      o.userData.deckKey = "random"; // clic en un cristal = clic en la baraja
+    });
+    deckTopCards.random.add(g); // suben con la carta al robar
+    return g;
+  });
 }
 
 function triggerCardDrawAnimation(deckKey, label) {
@@ -317,6 +469,9 @@ function init3D(boardData) {
   const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
   dirLight.position.set(14, 26, 14);
   dirLight.castShadow = true;
+  // Área de sombras ampliada para cubrir el centro del tablero
+  Object.assign(dirLight.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 });
+  dirLight.shadow.mapSize.set(2048, 2048);
   scene.add(dirLight);
 
   const loader = new THREE.TextureLoader();
@@ -344,6 +499,9 @@ function init3D(boardData) {
   // 2 barajas a los lados del centro: Runa de Oro y Runa Aleatoria
   buildDeck3D(DECK_CONFIGS.gold, loader);
   buildDeck3D(DECK_CONFIGS.random, loader);
+
+  buildCoinPiles();
+  buildRuneCrystals();
 
   // Raycaster para hacer clic en las barajas
   raycaster = new THREE.Raycaster();
@@ -464,6 +622,12 @@ function animate3D() {
         child.position.set(Math.cos(a) * 0.48, 1.35 + Math.sin(t * 4) * 0.06, Math.sin(a) * 0.48);
       }
     });
+  });
+
+  // Los cristales flotan y giran lentamente
+  runeCrystals.forEach((g, i) => {
+    g.position.y = 0.46 + Math.sin(t * 1.8 + i * 0.9) * 0.04; // flotar, desfasados
+    g.rotation.y = t * 0.6 + i * 0.9; // una vuelta cada ~10 s
   });
 
   controls.update();
