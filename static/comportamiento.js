@@ -11,25 +11,69 @@ let scene, camera, renderer, controls;
 let tileMeshes = [];
 let towerGroups = {};
 let heroMeshes = {};
-let heroVisualPos = {}; // índice actual interpolado
+let heroVisualPos = {};
 let animQueue = {};
-let centerCrystal = null;
+let deckGroups = {};
+let deckTopCards = {};
+let cardDrawAnim = null; // { deckKey, progress, label }
+let raycaster, pointer;
 let clock = new THREE.Clock();
 
-const BOARD_SIDE = 7; // 24 casillas en perímetro de 7x7
-const TILE_SIZE = 2.15;
+const BOARD_SIDE = 10; // 10 casillas por lado incluyendo esquinas
+const TILE_SIZE = 2.05;
+const BOARD_SIZE = 36;
+
+// Rutas de tus imágenes PNG o SVG en static/img/
+const CENTER_IMAGE = "/static/img/logo.png";
+const TILE_IMAGES = {
+  source: "/static/img/fuente.jpg",
+  roshan: "/static/img/torturador.jpg",
+  secret_shop: "/static/img/tienda_secreta.png",
+  go_roshan: "/static/img/ir_roshan.jpeg",
+  gold_rune: "/static/img/runa_oro.jpeg",
+  random_rune: "/static/img/runas.jpeg",
+};
+
+// Barajas a los lados del centro (opcionalmente usa mazo_oro.png / mazo_aleatoria.png)
+const DECK_CONFIGS = {
+  gold: {
+    key: "gold",
+    title: "RUNA DE ORO",
+    subtitle: "Arca Comunal",
+    color: "#ffd700",
+    image: "/static/img/tipo_oro.jpeg",
+    x: -5.1,
+    z: 0.4,
+    rotY: 0.22,
+  },
+  random: {
+    key: "random",
+    title: "RUNA ALEATORIA",
+    subtitle: "Habilidades",
+    color: "#ff2bd6",
+    image: "/static/img/tipo_runa.png",
+    x: 5.1,
+    z: -0.4,
+    rotY: -0.22,
+  },
+};
+
+const RANDOM_RUNE_KINDS = new Set(["haste", "regen", "invis", "double", "illusion"]);
 
 function getTileWorldPos(index) {
-  const half = ((BOARD_SIDE - 1) * TILE_SIZE) / 2;
+  const i = ((index % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
+  const maxIdx = BOARD_SIDE - 1; // 9
+  const half = (maxIdx * TILE_SIZE) / 2;
   let col = 0, row = 0;
-  if (index <= 6) {
-    col = index; row = 0;
-  } else if (index <= 12) {
-    col = 6; row = index - 6;
-  } else if (index <= 18) {
-    col = 6 - (index - 12); row = 6;
+
+  if (i < maxIdx) {
+    col = i; row = maxIdx;
+  } else if (i < maxIdx * 2) {
+    col = maxIdx; row = maxIdx - (i - 9);
+  } else if (i < maxIdx * 3) {
+    col = maxIdx - (i - 18); row = 0;
   } else {
-    col = 0; row = 6 - (index - 18);
+    col = 0; row = i - 27;
   }
   return new THREE.Vector3(col * TILE_SIZE - half, 0, row * TILE_SIZE - half);
 }
@@ -46,18 +90,21 @@ function makeLabelTexture(text, subtext = "", borderColor = "#00f5ff") {
   ctx.lineWidth = 14;
   ctx.strokeRect(10, 10, 236, 236);
 
+  ctx.fillStyle = borderColor;
+  ctx.fillRect(10, 10, 236, 36);
+
   ctx.fillStyle = "#eef6ff";
-  ctx.font = "bold 28px Segoe UI, sans-serif";
+  ctx.font = "bold 26px Segoe UI, sans-serif";
   ctx.textAlign = "center";
   const words = text.split(" ");
-  let y = 110;
+  let y = 115;
   let line = "";
   for (const w of words) {
     const test = line ? line + " " + w : w;
-    if (ctx.measureText(test).width > 200) {
+    if (ctx.measureText(test).width > 205) {
       ctx.fillText(line, 128, y);
       line = w;
-      y += 34;
+      y += 32;
     } else {
       line = test;
     }
@@ -67,7 +114,7 @@ function makeLabelTexture(text, subtext = "", borderColor = "#00f5ff") {
   if (subtext) {
     ctx.fillStyle = "#ffd700";
     ctx.font = "bold 24px Segoe UI, sans-serif";
-    ctx.fillText(subtext, 128, 210);
+    ctx.fillText(subtext, 128, 212);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -75,11 +122,104 @@ function makeLabelTexture(text, subtext = "", borderColor = "#00f5ff") {
   return tex;
 }
 
+function makeDeckFallbackTexture(title, subtitle, borderColor) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 360;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#131b33";
+  ctx.fillRect(0, 0, 512, 360);
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 14;
+  ctx.strokeRect(14, 14, 484, 332);
+
+  ctx.fillStyle = borderColor;
+  ctx.font = "bold 42px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(title, 256, 155);
+
+  ctx.fillStyle = "#eef6ff";
+  ctx.font = "600 28px Segoe UI, sans-serif";
+  ctx.fillText(subtitle, 256, 215);
+
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(48, 48, 416, 264);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildDeck3D(cfg, loader) {
+  const group = new THREE.Group();
+  group.position.set(cfg.x, 0.05, cfg.z);
+  group.rotation.y = cfg.rotY;
+
+  const fallbackTex = makeDeckFallbackTexture(cfg.title, cfg.subtitle, cfg.color);
+  const topMat = new THREE.MeshStandardMaterial({
+    map: fallbackTex,
+    roughness: 0.35,
+    metalness: 0.2,
+  });
+
+  // Intenta cargar imagen personalizada si existe en static/img/
+  loader.load(cfg.image, (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    topMat.map = tex;
+    topMat.needsUpdate = true;
+  });
+
+  const sideMat = new THREE.MeshStandardMaterial({
+    color: 0xf4efe2,
+    roughness: 0.7,
+  });
+  const borderColor = new THREE.Color(cfg.color);
+
+  // Pila de cartas base
+  const stackCount = 5;
+  for (let i = 0; i < stackCount; i++) {
+    const isTop = i === stackCount - 1;
+    const cardGeo = new THREE.BoxGeometry(2.5, 0.09, 1.75);
+    const cardMats = isTop
+      ? [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]
+      : [sideMat, sideMat, sideMat, sideMat, sideMat, sideMat];
+
+    const card = new THREE.Mesh(cardGeo, cardMats);
+    card.position.set((i % 2) * 0.02, i * 0.095, 0);
+    card.castShadow = true;
+    card.receiveShadow = true;
+    card.userData.deckKey = cfg.key;
+    group.add(card);
+
+    if (isTop) {
+      deckTopCards[cfg.key] = card;
+    }
+  }
+
+  // Marco luminoso alrededor de la baraja
+  const rim = new THREE.Mesh(
+    new THREE.BoxGeometry(2.64, 0.06, 1.89),
+    new THREE.MeshBasicMaterial({ color: borderColor, wireframe: true })
+  );
+  rim.position.y = 0.24;
+  rim.userData.deckKey = cfg.key;
+  group.add(rim);
+
+  scene.add(group);
+  deckGroups[cfg.key] = group;
+}
+
+function triggerCardDrawAnimation(deckKey, label) {
+  if (!deckTopCards[deckKey]) return;
+  cardDrawAnim = { deckKey, progress: 0, label };
+}
+
 function buildHero3D(hero) {
   const group = new THREE.Group();
   const color = new THREE.Color(hero.color);
 
-  // Base brillante
   const base = new THREE.Mesh(
     new THREE.CylinderGeometry(0.45, 0.52, 0.14, 24),
     new THREE.MeshStandardMaterial({ color: 0x161c33, metalness: 0.7, roughness: 0.2 })
@@ -87,7 +227,6 @@ function buildHero3D(hero) {
   base.position.y = 0.07;
   group.add(base);
 
-  // Anillo de aura
   const aura = new THREE.Mesh(
     new THREE.TorusGeometry(0.46, 0.04, 12, 32),
     new THREE.MeshBasicMaterial({ color })
@@ -96,7 +235,6 @@ function buildHero3D(hero) {
   aura.position.y = 0.15;
   group.add(aura);
 
-  // Cuerpo estilizado
   const body = new THREE.Mesh(
     new THREE.ConeGeometry(0.32, 0.95, 16),
     new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.3 })
@@ -105,7 +243,6 @@ function buildHero3D(hero) {
   body.castShadow = true;
   group.add(body);
 
-  // Cabeza
   const head = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 18, 18),
     new THREE.MeshStandardMaterial({ color: 0xfff1dc, roughness: 0.4 })
@@ -114,7 +251,6 @@ function buildHero3D(hero) {
   head.castShadow = true;
   group.add(head);
 
-  // Accesorio distintivo por héroe
   if (hero.id === "juggernaut") {
     const sword = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 0.9, 0.12),
@@ -131,8 +267,7 @@ function buildHero3D(hero) {
     staff.position.set(0.35, 0.8, 0.1);
     group.add(staff);
   } else if (hero.id === "invoker") {
-    const orbs = [0x00e5ff, 0xff2bd6, 0xffae00];
-    orbs.forEach((c, idx) => {
+    [0x00e5ff, 0xff2bd6, 0xffae00].forEach((c, idx) => {
       const orb = new THREE.Mesh(
         new THREE.SphereGeometry(0.09, 12, 12),
         new THREE.MeshBasicMaterial({ color: c })
@@ -144,7 +279,6 @@ function buildHero3D(hero) {
       group.add(orb);
     });
   } else {
-    // Pudge hook
     const hook = new THREE.Mesh(
       new THREE.TorusGeometry(0.16, 0.04, 8, 16, Math.PI * 1.4),
       new THREE.MeshStandardMaterial({ color: 0xbbbbbb, metalness: 0.9, roughness: 0.25 })
@@ -161,10 +295,10 @@ function init3D(boardData) {
   const container = document.getElementById("sceneContainer");
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x070b18);
-  scene.fog = new THREE.Fog(0x070b18, 22, 48);
+  scene.fog = new THREE.Fog(0x070b18, 28, 60);
 
-  camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-  camera.position.set(0, 15, 16);
+  camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
+  camera.position.set(0, 22, 22);
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -174,41 +308,77 @@ function init3D(boardData) {
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI / 2.2;
-  controls.minDistance = 8;
-  controls.maxDistance = 30;
+  controls.minDistance = 10;
+  controls.maxDistance = 42;
 
-  // Iluminación
-  const ambient = new THREE.AmbientLight(0x8aa8ff, 0.75);
+  const ambient = new THREE.AmbientLight(0x8aa8ff, 0.85);
   scene.add(ambient);
 
   const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
-  dirLight.position.set(10, 20, 10);
+  dirLight.position.set(14, 26, 14);
   dirLight.castShadow = true;
   scene.add(dirLight);
 
-  // Plataforma central
+  const loader = new THREE.TextureLoader();
+
+  // Centro estilo Monopoly desde PNG o SVG
+  const centerSpan = (BOARD_SIDE - 2) * TILE_SIZE + 0.1;
+  const centerTex = loader.load(CENTER_IMAGE);
+  centerTex.colorSpace = THREE.SRGBColorSpace;
+
   const centerFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(10.8, 0.35, 10.8),
-    new THREE.MeshStandardMaterial({ color: 0x0f162c, roughness: 0.7, metalness: 0.2 })
+    new THREE.BoxGeometry(centerSpan, 0.35, centerSpan),
+    [
+      new THREE.MeshStandardMaterial({ color: 0x0f162c }),
+      new THREE.MeshStandardMaterial({ color: 0x0f162c }),
+      new THREE.MeshStandardMaterial({ map: centerTex, roughness: 0.45 }),
+      new THREE.MeshStandardMaterial({ color: 0x0c1020 }),
+      new THREE.MeshStandardMaterial({ color: 0x0f162c }),
+      new THREE.MeshStandardMaterial({ color: 0x0f162c }),
+    ]
   );
-  centerFloor.position.y = -0.2;
+  centerFloor.position.y = -0.18;
   centerFloor.receiveShadow = true;
   scene.add(centerFloor);
 
-  // Ancient / Cristal central flotante
-  centerCrystal = new THREE.Mesh(
-    new THREE.OctahedronGeometry(1.4, 0),
-    new THREE.MeshStandardMaterial({ color: 0x00f5ff, emissive: 0x0066aa, emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.5 })
-  );
-  centerCrystal.position.set(0, 2.2, 0);
-  scene.add(centerCrystal);
+  // 2 barajas a los lados del centro: Runa de Oro y Runa Aleatoria
+  buildDeck3D(DECK_CONFIGS.gold, loader);
+  buildDeck3D(DECK_CONFIGS.random, loader);
 
-  // Casillas
+  // Raycaster para hacer clic en las barajas
+  raycaster = new THREE.Raycaster();
+  pointer = new THREE.Vector2();
+  renderer.domElement.addEventListener("pointerdown", (e) => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+
+    const targets = Object.values(deckGroups);
+    const hits = raycaster.intersectObjects(targets, true);
+    if (hits.length > 0) {
+      const deckKey = hits[0].object.userData.deckKey;
+      const cfg = DECK_CONFIGS[deckKey];
+      if (cfg) {
+        triggerCardDrawAnimation(deckKey, `${cfg.title} · ${cfg.subtitle}`);
+        showToast(`Mazo ${cfg.title}: se activa al caer en su casilla`);
+      }
+    }
+  });
+
+  // 36 Casillas
   tileMeshes = [];
   boardData.forEach((tile) => {
     const pos = getTileWorldPos(tile.id);
-    const sub = tile.price > 0 ? `${tile.price}g` : "";
-    const topTex = makeLabelTexture(tile.name, sub, tile.color);
+    let topTex;
+
+    if (TILE_IMAGES[tile.type]) {
+      topTex = loader.load(TILE_IMAGES[tile.type]);
+      topTex.colorSpace = THREE.SRGBColorSpace;
+    } else {
+      const sub = tile.price > 0 ? `${tile.price}g` : "";
+      topTex = makeLabelTexture(tile.name, sub, tile.color);
+    }
 
     const materials = [
       new THREE.MeshStandardMaterial({ color: tile.color, roughness: 0.5 }),
@@ -219,13 +389,12 @@ function init3D(boardData) {
       new THREE.MeshStandardMaterial({ color: tile.color, roughness: 0.5 }),
     ];
 
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(TILE_SIZE - 0.1, 0.35, TILE_SIZE - 0.1), materials);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(TILE_SIZE - 0.08, 0.35, TILE_SIZE - 0.08), materials);
     mesh.position.set(pos.x, 0, pos.z);
     mesh.receiveShadow = true;
     scene.add(mesh);
     tileMeshes.push(mesh);
 
-    // Marcador de dueño / torres
     const tg = new THREE.Group();
     tg.position.set(pos.x, 0.2, pos.z);
     scene.add(tg);
@@ -246,31 +415,46 @@ function animate3D() {
   const dt = clock.getDelta();
   const t = clock.getElapsedTime();
 
-  if (centerCrystal) {
-    centerCrystal.rotation.y += dt * 0.7;
-    centerCrystal.position.y = 2.2 + Math.sin(t * 2) * 0.25;
+  // Animación de robo de carta en la baraja activa
+  if (cardDrawAnim) {
+    cardDrawAnim.progress += dt * 1.1;
+    const p = cardDrawAnim.progress;
+    const topCard = deckTopCards[cardDrawAnim.deckKey];
+    if (topCard) {
+      if (p < 1) {
+        const arc = Math.sin(p * Math.PI);
+        topCard.position.y = 0.38 + arc * 1.65;
+        topCard.rotation.x = -arc * 0.55;
+        topCard.rotation.z = arc * 0.25;
+      } else {
+        topCard.position.y = 0.38;
+        topCard.rotation.set(0, 0, 0);
+        cardDrawAnim = null;
+      }
+    } else {
+      cardDrawAnim = null;
+    }
   }
 
-  // Animación de héroes (salto casilla a casilla + respiración + orbes)
   Object.entries(heroMeshes).forEach(([pid, mesh], idx) => {
     const targetTile = animQueue[pid] ?? 0;
     const current = heroVisualPos[pid] ?? 0;
 
     let hopY = 0;
     if (Math.abs(targetTile - current) > 0.02) {
-      const next = current + Math.sign(targetTile - current) * Math.min(Math.abs(targetTile - current), dt * 4.5);
+      const next = current + Math.sign(targetTile - current) * Math.min(Math.abs(targetTile - current), dt * 5.0);
       heroVisualPos[pid] = next;
       const frac = next - Math.floor(next);
-      hopY = Math.sin(frac * Math.PI) * 1.1;
+      hopY = Math.sin(frac * Math.PI) * 1.15;
     } else {
       heroVisualPos[pid] = targetTile;
     }
 
-    const tileIdx = ((Math.round(heroVisualPos[pid]) % 24) + 24) % 24;
+    const tileIdx = ((Math.round(heroVisualPos[pid]) % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
     const basePos = getTileWorldPos(tileIdx);
     const offsetAngle = (idx / 4) * Math.PI * 2;
-    mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, basePos.x + Math.cos(offsetAngle) * 0.42, 0.2);
-    mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, basePos.z + Math.sin(offsetAngle) * 0.42, 0.2);
+    mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, basePos.x + Math.cos(offsetAngle) * 0.4, 0.2);
+    mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, basePos.z + Math.sin(offsetAngle) * 0.4, 0.2);
     mesh.position.y = 0.18 + hopY + Math.sin(t * 3.5 + idx) * 0.04;
     mesh.rotation.y = t * 0.8 + idx;
 
@@ -311,7 +495,6 @@ function sync3DState(state) {
     }
   });
 
-  // Renderizar torres / dueños
   Object.values(towerGroups).forEach((g) => g.clear());
   Object.entries(state.owners || {}).forEach(([tid, ownerPid]) => {
     const owner = state.players.find((p) => p.pid === ownerPid);
@@ -320,14 +503,24 @@ function sync3DState(state) {
     if (!g) return;
     const level = state.towers?.[tid] ?? 0;
 
-    // Bandera de dueño
     const flag = new THREE.Mesh(
       new THREE.CylinderGeometry(0.16, 0.16, 0.25 + level * 0.28, 12),
       new THREE.MeshStandardMaterial({ color: owner.hero.color, emissive: owner.hero.color, emissiveIntensity: 0.3 })
     );
-    flag.position.set(0.62, 0.15 + level * 0.14, -0.62);
+    flag.position.set(0.58, 0.15 + level * 0.14, -0.58);
     g.add(flag);
   });
+
+  // Dispara animación de robo en la baraja correspondiente cuando toca runa
+  const ev = state.last_event;
+  if (ev && state.status === "playing" && ev.tile_id !== window._lastAnimatedTileEvent) {
+    window._lastAnimatedTileEvent = `${ev.tile_id}-${ev.text}`;
+    if (ev.kind === "gold_rune") {
+      triggerCardDrawAnimation("gold", ev.text);
+    } else if (RANDOM_RUNE_KINDS.has(ev.kind)) {
+      triggerCardDrawAnimation("random", ev.text);
+    }
+  }
 }
 
 function showToast(text) {
@@ -356,7 +549,6 @@ function renderHUD(state) {
     turnBanner.textContent = isMyTurn ? "¡ES TU TURNO!" : `Turno de: ${current.username}`;
   }
 
-  // Lista de jugadores
   const panel = document.getElementById("playersPanel");
   panel.innerHTML = "";
   state.players.forEach((p) => {
@@ -373,7 +565,6 @@ function renderHUD(state) {
     panel.appendChild(div);
   });
 
-  // Logs
   const logPanel = document.getElementById("logPanel");
   logPanel.innerHTML = "";
   (state.logs || []).slice().reverse().forEach((line) => {
@@ -383,7 +574,6 @@ function renderHUD(state) {
     logPanel.appendChild(d);
   });
 
-  // Botones
   const btnStart = document.getElementById("btnStart");
   const btnRoll = document.getElementById("btnRoll");
   const btnPayRoshan = document.getElementById("btnPayRoshan");
@@ -472,7 +662,6 @@ function conectarSala(code, username) {
   };
 }
 
-// Funciones globales para botones HTML
 window.crearSala = async () => {
   const username = getUsername();
   if (!username) { document.getElementById("lobbyMsg").textContent = "Escribe tu nombre primero."; return; }

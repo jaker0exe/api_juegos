@@ -1,4 +1,3 @@
-import asyncio
 import json
 import random
 import re
@@ -15,17 +14,18 @@ STATIC_DIR.mkdir(exist_ok=True)
 app = FastAPI(
     title="Dota Monopoly 3D Online",
     description="Juego de monopolio temático de Dota 2 en 3D con FastAPI y WebSockets.",
-    version="1.0.0",
+    version="2.1.0",
 )
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+BOARD_SIZE = 36
 STARTING_GOLD = 1500
 SOURCE_BONUS = 200
 ROSHAN_BAIL = 150
-ROSHAN_POS = 6
-GO_TO_ROSHAN_POS = 18
-SECRET_SHOP_POS = 12
+ROSHAN_POS = 9
+SECRET_SHOP_POS = 18
+GO_TO_ROSHAN_POS = 27
 
 HERO_POOL = [
     {"id": "juggernaut", "name": "Juggernaut", "color": "#ff3b5c"},
@@ -34,33 +34,76 @@ HERO_POOL = [
     {"id": "invoker", "name": "Invoker", "color": "#b84dff"},
 ]
 
-# Tablero cuadrado de 24 casillas (7x7 en perímetro)
-BOARD_TILES = [
-    {"id": 0, "name": "Fuente (Nexo)", "type": "source", "price": 0, "rent": 0, "group": "special", "color": "#00f5ff"},
-    {"id": 1, "name": "Barraca Bot", "type": "property", "price": 120, "rent": 40, "group": "safe", "color": "#2ecc71"},
-    {"id": 2, "name": "Runa de Oro", "type": "gold_rune", "price": 0, "rent": 0, "group": "rune", "color": "#ffd700"},
-    {"id": 3, "name": "Torre T1 Bot", "type": "property", "price": 140, "rent": 50, "group": "safe", "color": "#2ecc71"},
-    {"id": 4, "name": "Runa Aleatoria", "type": "random_rune", "price": 0, "rent": 0, "group": "ability", "color": "#ff2bd6"},
-    {"id": 5, "name": "Santuario Radiant", "type": "property", "price": 180, "rent": 65, "group": "safe", "color": "#2ecc71"},
-    {"id": 6, "name": "Pozo de Roshan", "type": "roshan", "price": 0, "rent": 0, "group": "special", "color": "#ff4500"},
-    {"id": 7, "name": "Río Mid", "type": "property", "price": 200, "rent": 75, "group": "mid", "color": "#3498db"},
-    {"id": 8, "name": "Runa Aleatoria", "type": "random_rune", "price": 0, "rent": 0, "group": "ability", "color": "#ff2bd6"},
-    {"id": 9, "name": "Torre T1 Mid", "type": "property", "price": 220, "rent": 85, "group": "mid", "color": "#3498db"},
-    {"id": 10, "name": "Runa de Oro", "type": "gold_rune", "price": 0, "rent": 0, "group": "rune", "color": "#ffd700"},
-    {"id": 11, "name": "Ancients Mid", "type": "property", "price": 260, "rent": 100, "group": "mid", "color": "#3498db"},
-    {"id": 12, "name": "Tienda Secreta", "type": "secret_shop", "price": 0, "rent": 0, "group": "special", "color": "#f39c12"},
-    {"id": 13, "name": "Jungla Dire", "type": "property", "price": 280, "rent": 110, "group": "offlane", "color": "#9b59b6"},
-    {"id": 14, "name": "Runa de Oro", "type": "gold_rune", "price": 0, "rent": 0, "group": "rune", "color": "#ffd700"},
-    {"id": 15, "name": "Torre T2 Top", "type": "property", "price": 300, "rent": 120, "group": "offlane", "color": "#9b59b6"},
-    {"id": 16, "name": "Runa Aleatoria", "type": "random_rune", "price": 0, "rent": 0, "group": "ability", "color": "#ff2bd6"},
-    {"id": 17, "name": "Camp. Ancestral", "type": "property", "price": 340, "rent": 140, "group": "offlane", "color": "#9b59b6"},
-    {"id": 18, "name": "Ir a Roshan", "type": "go_roshan", "price": 0, "rent": 0, "group": "special", "color": "#ff3158"},
-    {"id": 19, "name": "Torre T3 Base", "type": "property", "price": 360, "rent": 150, "group": "ancient", "color": "#e74c3c"},
-    {"id": 20, "name": "Runa Aleatoria", "type": "random_rune", "price": 0, "rent": 0, "group": "ability", "color": "#ff2bd6"},
-    {"id": 21, "name": "Trono Radiant", "type": "property", "price": 400, "rent": 180, "group": "ancient", "color": "#e74c3c"},
-    {"id": 22, "name": "Runa de Oro", "type": "gold_rune", "price": 0, "rent": 0, "group": "rune", "color": "#ffd700"},
-    {"id": 23, "name": "Trono Dire", "type": "property", "price": 450, "rent": 220, "group": "ancient", "color": "#e74c3c"},
-]
+
+def _build_36_tiles() -> List[dict]:
+    corners = {
+        0: ("Fuente (Nexo)", "source", "#00f5ff"),
+        9: ("Pozo de Roshan", "roshan", "#ff4500"),
+        18: ("Tienda Secreta", "secret_shop", "#f39c12"),
+        27: ("Ir a Roshan", "go_roshan", "#ff3158"),
+    }
+    groups = [
+        ("Carril Bot", "#2ecc71", 100),
+        ("Río", "#3498db", 140),
+        ("Jungla", "#1abc9c", 180),
+        ("Carril Mid", "#e67e22", 220),
+        ("Offlane", "#9b59b6", 260),
+        ("Torre T2", "#e74c3c", 300),
+        ("Base Dire", "#f1c40f", 350),
+        ("Trono / Ancestral", "#ff2bd6", 400),
+    ]
+    tiles = []
+    prop_idx = 0
+    for i in range(BOARD_SIZE):
+        if i in corners:
+            name, ttype, color = corners[i]
+            tiles.append({
+                "id": i,
+                "name": name,
+                "type": ttype,
+                "price": 0,
+                "rent": 0,
+                "group": "special",
+                "color": color,
+            })
+        elif i % 9 == 2 or i % 9 == 7:
+            tiles.append({
+                "id": i,
+                "name": "Runa de Oro",
+                "type": "gold_rune",
+                "price": 0,
+                "rent": 0,
+                "group": "rune",
+                "color": "#ffd700",
+            })
+        elif i % 9 == 4:
+            tiles.append({
+                "id": i,
+                "name": "Runa Aleatoria",
+                "type": "random_rune",
+                "price": 0,
+                "rent": 0,
+                "group": "ability",
+                "color": "#ff2bd6",
+            })
+        else:
+            g_name, g_color, base_price = groups[(prop_idx // 3) % len(groups)]
+            price = base_price + (prop_idx % 3) * 20
+            rent = max(30, int(price * 0.35))
+            tiles.append({
+                "id": i,
+                "name": f"{g_name} #{(prop_idx % 3) + 1}",
+                "type": "property",
+                "price": price,
+                "rent": rent,
+                "group": g_name.lower(),
+                "color": g_color,
+            })
+            prop_idx += 1
+    return tiles
+
+
+BOARD_TILES = _build_36_tiles()
 
 GOLD_RUNE_CARDS = [
     {"text": "Bounty Rune de la jungla: +150 de oro.", "gold": 150},
@@ -114,7 +157,7 @@ class MonopolyRoom:
         self.player_order: List[str] = []
         self.players: Dict[str, PlayerState] = {}
         self.next_player_num: int = 1
-        self.status: str = "lobby"  # lobby | playing | finished
+        self.status: str = "lobby"
         self.turn_index: int = 0
         self.has_rolled: bool = False
         self.last_dice: List[int] = [1, 1]
@@ -155,7 +198,6 @@ class MonopolyRoom:
                 self.turn_index = 0
             elif idx < self.turn_index:
                 self.turn_index -= 1
-        # Liberar propiedades
         for tid in [k for k, v in self.owners.items() if v == pid]:
             del self.owners[tid]
             self.towers.pop(tid, None)

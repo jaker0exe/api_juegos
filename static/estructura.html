@@ -15,7 +15,6 @@
   </script>
 </head>
 <body>
-  <!-- LOBBY -->
   <section id="lobbyView" class="overlay-lobby">
     <div class="lobby-card">
       <h1>DOTA MONOPOLY 3D</h1>
@@ -32,11 +31,9 @@
     </div>
   </section>
 
-  <!-- JUEGO 3D -->
   <section id="gameView" class="hidden">
     <div id="sceneContainer"></div>
 
-    <!-- HUD SUPERIOR -->
     <div class="hud-top">
       <div class="pill">Sala: <strong id="roomCodeText">-----</strong> <button class="btn-mini" onclick="window.copiarEnlace()">Copiar</button></div>
       <div class="pill gold-pot">Tienda Secreta (Pozo): <strong id="potAmount">200</strong> 💰</div>
@@ -44,13 +41,9 @@
       <button class="btn-mini danger" onclick="window.salirSala()">Salir</button>
     </div>
 
-    <!-- JUGADORES -->
     <aside id="playersPanel" class="hud-players"></aside>
-
-    <!-- LOG DE EVENTOS -->
     <aside id="logPanel" class="hud-logs"></aside>
 
-    <!-- CONTROLES DE TURNO -->
     <div class="hud-actions" id="actionBar">
       <button id="btnStart" class="btn primary hidden" onclick="window.iniciarPartida()">Iniciar Partida</button>
       <div id="diceBadge" class="dice-badge hidden">🎲 1 + 1</div>
@@ -61,7 +54,6 @@
       <button id="btnEndTurn" class="btn hidden" onclick="window.terminarTurno()">Terminar Turno</button>
     </div>
 
-    <!-- BANNER CENTRAL DE EVENTO / RUNA -->
     <div id="eventToast" class="event-toast hidden"></div>
   </section>
 
