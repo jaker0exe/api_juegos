@@ -29,7 +29,7 @@ GO_TO_ROSHAN_POS = 27
 
 HERO_POOL = [
     {"id": "juggernaut", "name": "Juggernaut", "color": "#ff3b5c"},
-    {"id": "cm", "name": "Crystal Maiden", "color": "#00e5ff"},
+    {"id": "lina", "name": "Lina", "color": "#ff7a1a"},
     {"id": "pudge", "name": "Pudge", "color": "#4cff4c"},
     {"id": "invoker", "name": "Invoker", "color": "#b84dff"},
 ]
