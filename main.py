@@ -14,18 +14,18 @@ STATIC_DIR.mkdir(exist_ok=True)
 app = FastAPI(
     title="Dota Monopoly 3D Online",
     description="Juego de monopolio temático de Dota 2 en 3D con FastAPI y WebSockets.",
-    version="2.1.0",
+    version="2.2.0",
 )
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
-BOARD_SIZE = 36
-STARTING_GOLD = 1500
-SOURCE_BONUS = 200
-ROSHAN_BAIL = 150
-ROSHAN_POS = 9
-SECRET_SHOP_POS = 18
-GO_TO_ROSHAN_POS = 27
+BOARD_SIZE = 40
+STARTING_GOLD = 15000
+SOURCE_BONUS = 2000
+ROSHAN_BAIL = 1500
+ROSHAN_POS = 10
+SECRET_SHOP_POS = 20
+GO_TO_ROSHAN_POS = 30
 
 HERO_POOL = [
     {"id": "juggernaut", "name": "Juggernaut", "color": "#ff3b5c"},
@@ -35,22 +35,22 @@ HERO_POOL = [
 ]
 
 
-def _build_36_tiles() -> List[dict]:
+def _build_40_tiles() -> List[dict]:
     corners = {
         0: ("Fuente (Nexo)", "source", "#00f5ff"),
-        9: ("Pozo de Roshan", "roshan", "#ff4500"),
-        18: ("Tienda Secreta", "secret_shop", "#f39c12"),
-        27: ("Ir a Roshan", "go_roshan", "#ff3158"),
+        10: ("Pozo de Roshan", "roshan", "#ff4500"),
+        20: ("Tienda Secreta", "secret_shop", "#f39c12"),
+        30: ("Ir a Roshan", "go_roshan", "#ff3158"),
     }
     groups = [
-        ("Carril Bot", "#2ecc71", 100),
-        ("Río", "#3498db", 140),
-        ("Jungla", "#1abc9c", 180),
-        ("Carril Mid", "#e67e22", 220),
-        ("Offlane", "#9b59b6", 260),
-        ("Torre T2", "#e74c3c", 300),
-        ("Base Dire", "#f1c40f", 350),
-        ("Trono / Ancestral", "#ff2bd6", 400),
+        ("Carril Bot", "#2ecc71", 1000),
+        ("Río", "#3498db", 1400),
+        ("Jungla", "#1abc9c", 1800),
+        ("Carril Mid", "#e67e22", 2200),
+        ("Offlane", "#9b59b6", 2600),
+        ("Torre T2", "#e74c3c", 3000),
+        ("Base Dire", "#f1c40f", 3500),
+        ("Trono / Ancestral", "#ff2bd6", 4000),
     ]
     tiles = []
     prop_idx = 0
@@ -66,7 +66,7 @@ def _build_36_tiles() -> List[dict]:
                 "group": "special",
                 "color": color,
             })
-        elif i % 9 == 2 or i % 9 == 7:
+        elif i % 10 in (2, 7):
             tiles.append({
                 "id": i,
                 "name": "Runa de Oro",
@@ -76,7 +76,7 @@ def _build_36_tiles() -> List[dict]:
                 "group": "rune",
                 "color": "#ffd700",
             })
-        elif i % 9 == 4:
+        elif i % 10 == 4:
             tiles.append({
                 "id": i,
                 "name": "Runa Aleatoria",
@@ -88,8 +88,8 @@ def _build_36_tiles() -> List[dict]:
             })
         else:
             g_name, g_color, base_price = groups[(prop_idx // 3) % len(groups)]
-            price = base_price + (prop_idx % 3) * 20
-            rent = max(30, int(price * 0.35))
+            price = base_price + (prop_idx % 3) * 200
+            rent = max(300, int(price * 0.35))
             tiles.append({
                 "id": i,
                 "name": f"{g_name} #{(prop_idx % 3) + 1}",
@@ -103,19 +103,19 @@ def _build_36_tiles() -> List[dict]:
     return tiles
 
 
-BOARD_TILES = _build_36_tiles()
+BOARD_TILES = _build_40_tiles()
 
 GOLD_RUNE_CARDS = [
-    {"text": "Bounty Rune de la jungla: +150 de oro.", "gold": 150},
-    {"text": "Aseguraste Last Hits perfectos: +100 de oro.", "gold": 100},
-    {"text": "Compraste Sentry Wards para el equipo: -80 de oro (al pozo de Tienda Secreta).", "gold": -80, "to_pot": True},
-    {"text": "Muerte por Gank en río: -120 de oro (al pozo de Tienda Secreta).", "gold": -120, "to_pot": True},
-    {"text": "Botín del equipo por matar torre: +200 de oro.", "gold": 200},
+    {"text": "Bounty Rune de la jungla: +1500 de oro.", "gold": 1500},
+    {"text": "Aseguraste Last Hits perfectos: +1000 de oro.", "gold": 1000},
+    {"text": "Compraste Sentry Wards para el equipo: -800 de oro (al pozo de Tienda Secreta).", "gold": -800, "to_pot": True},
+    {"text": "Muerte por Gank en río: -1200 de oro (al pozo de Tienda Secreta).", "gold": -1200, "to_pot": True},
+    {"text": "Botín del equipo por matar torre: +2000 de oro.", "gold": 2000},
 ]
 
 RANDOM_RUNE_CARDS = [
     {"code": "haste", "name": "Runa de Prisa (Haste)", "text": "¡Velocidad máxima! Avanzas +3 casillas."},
-    {"code": "regen", "name": "Runa de Regeneración", "text": "Recuperas fuerzas en la batalla: +180 de oro."},
+    {"code": "regen", "name": "Runa de Regeneración", "text": "Recuperas fuerzas en la batalla: +1800 de oro."},
     {"code": "invis", "name": "Runa de Invisibilidad", "text": "Te vuelves invisible: evitas el próximo pago de renta."},
     {"code": "double", "name": "Runa de Doble Daño", "text": "Tu próxima renta cobrada será doble (x2)."},
     {"code": "illusion", "name": "Runa de Ilusión", "text": "Confusión en el mapa: teletransporte directo a la Tienda Secreta."},
@@ -161,7 +161,7 @@ class MonopolyRoom:
         self.turn_index: int = 0
         self.has_rolled: bool = False
         self.last_dice: List[int] = [1, 1]
-        self.secret_shop_pot: int = 200
+        self.secret_shop_pot: int = 2000
         self.owners: Dict[int, str] = {}
         self.towers: Dict[int, int] = {}
         self.logs: List[str] = ["Sala creada. Esperando héroes..."]
@@ -189,20 +189,25 @@ class MonopolyRoom:
         return pid
 
     def remove_player(self, pid: str):
+        was_current = self.current_player_id() == pid
         self.connections.pop(pid, None)
         p = self.players.pop(pid, None)
         if pid in self.player_order:
             idx = self.player_order.index(pid)
             self.player_order.remove(pid)
-            if self.turn_index >= len(self.player_order):
+            if not self.player_order:
                 self.turn_index = 0
             elif idx < self.turn_index:
                 self.turn_index -= 1
+            self.turn_index %= max(1, len(self.player_order))
+            if was_current:
+                self.has_rolled = False
         for tid in [k for k, v in self.owners.items() if v == pid]:
             del self.owners[tid]
             self.towers.pop(tid, None)
         if p:
             self.add_log(f"{p.username} abandonó la partida.")
+        self.check_winner()
 
     def current_player_id(self) -> Optional[str]:
         if not self.player_order:
@@ -245,14 +250,18 @@ class MonopolyRoom:
             except Exception:
                 pass
 
-    def _apply_tile_effect(self, p: PlayerState):
+    def _apply_tile_effect(self, p: PlayerState, depth: int = 0):
+        # Las runas de movimiento (Prisa / Ilusión) pueden encadenar efectos;
+        # limitamos la profundidad para evitar recursiones infinitas.
+        if depth > 4:
+            return
         tile = BOARD_TILES[p.position]
         ttype = tile["type"]
         self.last_event = {"pid": p.pid, "tile_id": tile["id"], "kind": ttype, "text": tile["name"]}
 
         if ttype == "source":
-            p.gold += 100
-            self.add_log(f"💧 {p.username} cayó en la Fuente (Nexo) y recibe +100 de oro extra.")
+            p.gold += 1000
+            self.add_log(f"💧 {p.username} cayó en la Fuente (Nexo) y recibe +1000 de oro extra.")
         elif ttype == "secret_shop":
             if self.secret_shop_pot > 0:
                 p.gold += self.secret_shop_pot
@@ -279,7 +288,7 @@ class MonopolyRoom:
             self.add_log(f"✨ {card['name']} ({p.username}): {card['text']}")
             self.last_event = {"pid": p.pid, "tile_id": tile["id"], "kind": card["code"], "text": f"{card['name']}: {card['text']}"}
             if card["code"] == "regen":
-                p.gold += 180
+                p.gold += 1800
             elif card["code"] == "invis":
                 p.buff_invis = True
             elif card["code"] == "double":
@@ -289,11 +298,11 @@ class MonopolyRoom:
                 p.position = (p.position + 3) % len(BOARD_TILES)
                 if p.position < old:
                     p.gold += SOURCE_BONUS
-                self._apply_tile_effect(p)
+                self._apply_tile_effect(p, depth + 1)
                 return
             elif card["code"] == "illusion":
                 p.position = SECRET_SHOP_POS
-                self._apply_tile_effect(p)
+                self._apply_tile_effect(p, depth + 1)
                 return
         elif ttype == "property":
             owner_id = self.owners.get(tile["id"])
@@ -316,7 +325,7 @@ class MonopolyRoom:
                         self.add_log(f"💸 {p.username} paga {rent} de oro a {owner.username} por {tile['name']}.")
                         self.last_event["text"] = f"Pagó {rent} oro a {owner.username}"
 
-        if p.gold < 0:
+        if depth == 0 and p.gold < 0:
             p.bankrupt = True
             self.add_log(f"💀 {p.username} se quedó sin oro y fue eliminado.")
             for tid in [k for k, v in self.owners.items() if v == p.pid]:
@@ -380,7 +389,13 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
     try:
         while True:
             raw = await websocket.receive_text()
-            data = json.loads(raw)
+            try:
+                data = json.loads(raw)
+            except (ValueError, TypeError):
+                await websocket.send_text(json.dumps({"type": "error", "detail": "Mensaje JSON inválido"}))
+                continue
+            if not isinstance(data, dict):
+                continue
             msg_type = data.get("type")
 
             if msg_type == "ping":
@@ -429,6 +444,7 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
                             p.roshan_turns = 0
                             room.add_log(f"⏳ {p.username} cumplió su tiempo y salió del Pozo de Roshan.")
                         else:
+                            room.has_rolled = False  # debe volver a tirar (o pagar fianza), no saltarse el turno
                             room.add_log(f"👹 {p.username} sacó ({d1},{d2}) y sigue atrapado en Roshan.")
                             room.last_event = {"pid": p.pid, "tile_id": ROSHAN_POS, "kind": "roshan_stay", "text": "Sigues en Roshan"}
                             await room.broadcast_state()
@@ -465,7 +481,7 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str):
                 p = room.players[pid]
                 tile = BOARD_TILES[p.position]
                 tid = tile["id"]
-                cost = max(60, int(tile["price"] * 0.5))
+                cost = max(600, int(tile["price"] * 0.5))
                 if room.owners.get(tid) == pid and room.towers.get(tid, 0) < 3 and p.gold >= cost:
                     p.gold -= cost
                     room.towers[tid] = room.towers.get(tid, 0) + 1

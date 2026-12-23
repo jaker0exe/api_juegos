@@ -36,7 +36,7 @@
 
     <div class="hud-top">
       <div class="pill">Sala: <strong id="roomCodeText">-----</strong> <button class="btn-mini" onclick="window.copiarEnlace()">Copiar</button></div>
-      <div class="pill gold-pot">Tienda Secreta (Pozo): <strong id="potAmount">200</strong> 💰</div>
+      <div class="pill gold-pot">Tienda Secreta (Pozo): <strong id="potAmount">2000</strong> 💰</div>
       <div class="pill" id="turnBanner">Esperando...</div>
       <button class="btn-mini danger" onclick="window.salirSala()">Salir</button>
     </div>
@@ -48,7 +48,7 @@
       <button id="btnStart" class="btn primary hidden" onclick="window.iniciarPartida()">Iniciar Partida</button>
       <div id="diceBadge" class="dice-badge hidden">🎲 1 + 1</div>
       <button id="btnRoll" class="btn primary hidden" onclick="window.lanzarDados()">Lanzar Dados</button>
-      <button id="btnPayRoshan" class="btn warn hidden" onclick="window.pagarRoshan()">Pagar 150 Oro (Roshan)</button>
+      <button id="btnPayRoshan" class="btn warn hidden" onclick="window.pagarRoshan()">Pagar 1500 Oro (Roshan)</button>
       <button id="btnBuy" class="btn success hidden" onclick="window.comprarPropiedad()">Comprar</button>
       <button id="btnUpgrade" class="btn info hidden" onclick="window.mejorarTorre()">Mejorar Torre</button>
       <button id="btnEndTurn" class="btn hidden" onclick="window.terminarTurno()">Terminar Turno</button>
@@ -57,6 +57,6 @@
     <div id="eventToast" class="event-toast hidden"></div>
   </section>
 
-  <script type="module" src="/static/comportamiento.js"></script>
+  <script type="module" src="/static/comportamiento.js?v=11"></script>
 </body>
 </html>

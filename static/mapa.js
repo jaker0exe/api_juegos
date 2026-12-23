@@ -1,32 +1,29 @@
 import * as THREE from "three";
 
-// Mapa 3D procedural para el centro del tablero.
+// Mapa 3D procedural para el centro del tablero (sin invadir casillas ni tapar precios).
 // Uso: const animarMapa = buildMapa(scene);  y en cada cuadro: animarMapa(t)
 export function buildMapa(scene) {
-  const LADO = 16.5;        // hueco central del tablero
+  const LADO = 18.45;       // hueco central exacto: 9 casillas de 2.05
   const MITAD = LADO / 2;
-  const BARAJAS = [[-4.6, -4.6], [4.6, 4.6]]; // zonas que quedan despejadas
+  const BARAJAS = [[-4.6, -4.6], [4.6, 4.6]];
 
-  // Azar con semilla: el mapa es igual para todos los jugadores
   let semilla = 7;
   const rnd = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
 
-  // Río propio: va de la esquina inferior izquierda a la superior derecha
   const centroRio = (u) => 1.1 * Math.sin(u * 0.55) + 0.45 * Math.sin(u * 1.4 + 1);
   const distRio = (x, z) => {
-    const u = (x - z) / Math.SQRT2; // a lo largo del río
-    const v = (x + z) / Math.SQRT2; // a través del río
-    return v - centroRio(u);        // <0 bosque, >0 tierra roja
+    const u = (x - z) / Math.SQRT2;
+    const v = (x + z) / Math.SQRT2;
+    return v - centroRio(u);
   };
 
-  // Senderos de cada bando
   const sendero = (x, z) => {
     const d = Math.abs(distRio(x, z));
     return Math.abs(d - 3.3) < 0.3 || Math.abs(x - z - 1.5 * Math.sin(d)) < 0.28;
   };
   const enBaraja = (x, z, r) => BARAJAS.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < r);
 
-  // Terreno con colores por vértice
+  // Terreno con colores por vértice (contraste marcado frente a #e9e4cf)
   const geo = new THREE.PlaneGeometry(LADO, LADO, 150, 150);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -39,53 +36,88 @@ export function buildMapa(scene) {
     const ruido = Math.sin(x * 3.1 + z * 1.7) * Math.cos(z * 2.6 - x * 1.3);
     let y = 0.04 + ruido * 0.025;
 
-    if (Math.abs(d) < 0.95) {              // cauce
+    if (Math.abs(d) < 0.95) {
       y = -0.16;
-      c.set(0x123f45);
-    } else if (Math.abs(d) < 1.25) {       // orilla
+      c.set(0x092429);
+    } else if (Math.abs(d) < 1.25) {
       y = -0.04;
-      c.set(d < 0 ? 0x8a8a5a : 0x6e4a3c);
+      c.set(d < 0 ? 0x4b5632 : 0x47261f);
     } else if (sendero(x, z)) {
-      c.set(d < 0 ? 0xc9a862 : 0x9a6a50);
+      c.set(d < 0 ? 0x8f6b32 : 0x6b3a2c);
     } else {
-      c.set(d < 0 ? 0x67a83c : 0x9a4636);
+      c.set(d < 0 ? 0x2f6b24 : 0x5c221d);
     }
-    c.offsetHSL(0, 0, ruido * 0.04);
+    c.offsetHSL(0, 0.04, ruido * 0.035);
     pos.setY(i, y);
     colores.push(c.r, c.g, c.b);
   }
   geo.setAttribute("color", new THREE.Float32BufferAttribute(colores, 3));
   geo.computeVertexNormals();
-  const suelo = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const suelo = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
   suelo.receiveShadow = true;
   scene.add(suelo);
 
-  // Base de roca bajo el terreno
+  // Base compacta bajo el tablero
   const base = new THREE.Mesh(
-    new THREE.BoxGeometry(27, 0.8, 27),
-    new THREE.MeshStandardMaterial({ color: 0x3a2e2a, roughness: 1 })
+    new THREE.BoxGeometry(25.2, 0.7, 25.2),
+    new THREE.MeshStandardMaterial({ color: 0x1b1615, roughness: 0.98 })
   );
-  base.position.y = -0.76;
+  base.position.y = -0.68;
   scene.add(base);
 
   // Agua
   const aguaMat = new THREE.MeshStandardMaterial({
-    color: 0x2fc4c0, emissive: 0x0b5560, transparent: true, opacity: 0.75,
-    roughness: 0.15, metalness: 0.3,
+    color: 0x18e0db, emissive: 0x0a707a, transparent: true, opacity: 0.8,
+    roughness: 0.12, metalness: 0.35,
   });
   const agua = new THREE.Mesh(new THREE.PlaneGeometry(LADO, LADO), aguaMat);
   agua.rotation.x = -Math.PI / 2;
   agua.position.y = -0.07;
   scene.add(agua);
 
-  // Dibuja muchas copias de una forma en una sola llamada
+  function texturaRoca() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#6a5a52";
+    ctx.fillRect(0, 0, 256, 256);
+    const img = ctx.getImageData(0, 0, 256, 256);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const n = (Math.random() - 0.5) * 60;
+      img.data[i] = Math.max(0, Math.min(255, img.data[i] + n));
+      img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n * 0.92));
+      img.data[i + 2] = Math.max(0, Math.min(255, img.data[i + 2] + n * 0.82));
+    }
+    ctx.putImageData(img, 0, 0);
+    ctx.strokeStyle = "rgba(25,18,14,0.35)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 18; i++) {
+      ctx.beginPath();
+      let x = Math.random() * 256, y = Math.random() * 256;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 4; k++) { x += (Math.random() - 0.5) * 70; y += (Math.random() - 0.2) * 55; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(185,165,135,0.16)";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 10; i++) {
+      const y = i * 26 + Math.random() * 10;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y + (Math.random() - 0.5) * 18); ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 1);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   const dummy = new THREE.Object3D();
-  const sembrar = (geometria, color, lista) => {
-    const mesh = new THREE.InstancedMesh(
-      geometria,
-      new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true }),
-      lista.length
-    );
+  const sembrar = (geometria, materialOrColor, lista) => {
+    if (!lista.length) return;
+    const material = materialOrColor?.isMaterial
+      ? materialOrColor
+      : new THREE.MeshStandardMaterial({ color: materialOrColor, roughness: 0.82, flatShading: true });
+    const mesh = new THREE.InstancedMesh(geometria, material, lista.length);
     lista.forEach((p, i) => {
       dummy.position.set(p.x, p.y, p.z);
       dummy.rotation.set(0, p.giro, 0);
@@ -105,8 +137,13 @@ export function buildMapa(scene) {
       const px = x + (rnd() - 0.5) * 0.3;
       const pz = z + (rnd() - 0.5) * 0.3;
       const d = distRio(px, pz);
-      if (Math.abs(d) < 1.35 || enBaraja(px, pz, 0) || Math.hypot(Math.abs(px) - 6.6, Math.abs(pz) - 6.6) < 1.4 && px * pz < 0 || sendero(px, pz) || enBaraja(px, pz, 2.7)) continue;
-      // Claros naturales entre arboledas
+      if (
+        Math.abs(d) < 1.35 ||
+        enBaraja(px, pz, 0) ||
+        (Math.hypot(Math.abs(px) - 6.6, Math.abs(pz) - 6.6) < 1.4 && px * pz < 0) ||
+        sendero(px, pz) ||
+        enBaraja(px, pz, 2.7)
+      ) continue;
       if (Math.sin(px * 1.3) + Math.cos(pz * 1.6) < -0.35) continue;
       const item = { x: px, z: pz, s: 0.7 + rnd() * 0.6, giro: rnd() * 6 };
       if (rnd() < 0.1) {
@@ -120,32 +157,45 @@ export function buildMapa(scene) {
     }
   }
   const pino = new THREE.ConeGeometry(0.22, 0.55, 7);
-  sembrar(new THREE.CylinderGeometry(0.04, 0.06, 0.24, 5), 0x5a3d28, troncos);
-  sembrar(pino, 0x3a8233, pinosA);
-  sembrar(pino, 0x79bd3f, pinosB);
-  sembrar(new THREE.ConeGeometry(0.11, 0.55, 4), 0x3d1c1a, secos);
-  sembrar(new THREE.DodecahedronGeometry(0.17), 0x77706c, rocas);
+  sembrar(new THREE.CylinderGeometry(0.04, 0.06, 0.24, 5), 0x3b2416, troncos);
+  sembrar(pino, 0x1c5920, pinosA);
+  sembrar(pino, 0x3f8f2c, pinosB);
+  sembrar(new THREE.ConeGeometry(0.11, 0.55, 4), 0x241010, secos);
+  sembrar(new THREE.DodecahedronGeometry(0.17), 0x4f4a48, rocas);
 
-  // Montañas alrededor, por fuera de las casillas
+  // Montañas estrictamente por FUERA del anillo de casillas (limite ~12.2)
   const picos = [], picosRojos = [];
-  for (let i = 0; i < 260; i++) {
+  const LIMITE_TABLERO = 13.4;
+  for (let i = 0; i < 240; i++) {
     const lado = i % 4;
-    const a = (rnd() - 0.5) * 25;
-    const b = 11.5 + rnd() * 1.8;
-    const x = lado < 2 ? a : (lado === 2 ? -b : b);
-    const z = lado < 2 ? (lado === 0 ? -b : b) : a;
-    // Bajas al frente para no tapar el tablero
-    const alto = z > 9 ? 0.2 + rnd() * 0.25 : 0.6 + rnd() * 1.1;
-    const item = { x, z, y: -0.36 + 0.7 * alto, s: 0.8 + rnd() * 0.7, alto, giro: rnd() * 6 };
+    const a = (rnd() - 0.5) * 28;
+    const b = LIMITE_TABLERO + 0.9 + rnd() * 2.4;
+    let x = lado < 2 ? a : (lado === 2 ? -b : b);
+    let z = lado < 2 ? (lado === 0 ? -b : b) : a;
+
+    // Evita tapar esquinas de casillas
+    if (Math.abs(x) > LIMITE_TABLERO && Math.abs(z) > LIMITE_TABLERO) {
+      if (rnd() < 0.7) continue;
+    }
+    const alto = z > 12 ? 0.18 + rnd() * 0.2 : 0.45 + rnd() * 0.75;
+    const s = 0.65 + rnd() * 0.55;
+    const item = { x, z, y: -0.45 + 0.55 * alto, s, alto, giro: rnd() * 6 };
     (x + z > 0 ? picosRojos : picos).push(item);
   }
-  const pico = new THREE.ConeGeometry(0.9, 1.4, 5);
-  sembrar(pico, 0x5b4a40, picos);
-  sembrar(pico, 0x6e2f28, picosRojos);
+  const pico = new THREE.ConeGeometry(0.75, 1.2, 5);
+  const rocaTex = texturaRoca();
+  const rocaMat = new THREE.MeshStandardMaterial({
+    map: rocaTex, color: 0xb8a79a, roughness: 0.96, metalness: 0.04, flatShading: true,
+  });
+  const rocaMatDire = new THREE.MeshStandardMaterial({
+    map: rocaTex, color: 0xb07a68, roughness: 0.96, metalness: 0.04, flatShading: true,
+  });
+  sembrar(pico, rocaMat, picos);
+  sembrar(pico, rocaMatDire, picosRojos);
 
-  // Cristales de base: azules en el bosque, rojos en la tierra roja
-  [[-6.6, 6.6, 0x6fd8ff], [6.6, -6.6, 0xff4a30]].forEach(([bx, bz, color]) => {
-    const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, flatShading: true });
+  // Cristales de base
+  [[-6.6, 6.6, 0x4be3ff], [6.6, -6.6, 0xff3b24]].forEach(([bx, bz, color]) => {
+    const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.9, flatShading: true });
     [[0, 0, 1.6], [0.6, 0.2, 1], [-0.5, 0.3, 0.9], [0.1, -0.6, 1.1], [-0.3, -0.4, 0.7]].forEach(([dx, dz, s]) => {
       const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), mat);
       m.position.set(bx + dx, 0.3 * s, bz + dz);
@@ -157,10 +207,10 @@ export function buildMapa(scene) {
 
   // Nubes
   const nubeMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, roughness: 1,
+    color: 0xffffff, transparent: true, opacity: 0.38, depthWrite: false, roughness: 1,
   });
   const bola = new THREE.IcosahedronGeometry(0.6, 2);
-  const nubes = [[-11.5, 3], [11, -6]].map(([x, z]) => {
+  const nubes = [[-15, 3], [15, -6]].map(([x, z]) => {
     const g = new THREE.Group();
     for (let i = 0; i < 9; i++) {
       const m = new THREE.Mesh(bola, nubeMat);
@@ -175,7 +225,7 @@ export function buildMapa(scene) {
 
   return (t) => {
     agua.position.y = -0.07 + Math.sin(t * 1.5) * 0.012;
-    aguaMat.emissiveIntensity = 0.85 + Math.sin(t * 2.2) * 0.15;
+    aguaMat.emissiveIntensity = 1.0 + Math.sin(t * 2.2) * 0.2;
     nubes.forEach((n, i) => { n.position.y = 2.6 + Math.sin(t * 0.5 + i * 2) * 0.15; });
   };
 }
